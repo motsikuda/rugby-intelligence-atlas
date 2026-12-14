@@ -7,8 +7,10 @@ class CORSRangeHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Accept-Ranges", "bytes")
         super().end_headers()
-    def log_message(self, format, *args):
-        pass
+    def copyfile(self, src, dst):
+        try: super().copyfile(src, dst)
+        except (ConnectionResetError, BrokenPipeError): pass
+    def log_message(self, format, *args): pass
 
 _server_started = False
 

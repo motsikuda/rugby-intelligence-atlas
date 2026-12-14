@@ -13,6 +13,7 @@ from src.models.spatial_cv.scorebug_triangulator import BroadcastScorebugTriangu
 from src.models.spatial_cv.rugby_formation_grammar import classify_rugby_formation
 from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
 from src.models.spatial_cv.rugby_landmark_detector import RugbyLandmarkAndLawEngine
+from src.models.spatial_cv.spatial_topology_engine import analyze_pack_topology, rts_smooth_trajectory, compute_xgv_state
 
 class KitAwareVisionEngine:
     def __init__(self, weights_path: str = "yolov8n.pt"):
@@ -189,11 +190,13 @@ class KitAwareVisionEngine:
 
             cam_x, cam_y, ema_bx, ema_by, stab_state, stab_dir, stab_zone = stab.step(cam_x, cam_y, ema_bx, ema_by, phase_state, attack_dir)
             if phase_state != 'CLOSEUP_CUT': phase_state, attack_dir, zone_tag = stab_state, stab_dir, stab_zone
+            topo = analyze_pack_topology(players_only, ema_bx, ema_by)
+            xgv = compute_xgv_state(ema_bx, attack_dir, topo["local_overload"], phase_state)
             m_stats = stats_trk.update(t_sec, players_only, ema_bx, ema_by, phase_state, max_gap if len(players_only) >= 4 else 0.0, attack_dir)
             pos_labels = self._assign_rugby_positions(frame_entities, ema_bx, ema_by, attack_dir)
             for tid, role, xm, ym, spd, (x1, y1, x2, y2) in frame_entities:
                 plab = "REF" if role == "Referee" else pos_labels.get(tid, f"#{tid}")
-                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "law_rule": self.lm_eng.evaluate_spatial_law_trigger(ema_bx, ema_by, prev_we_att, phase_state), "clip_start_sec": round(s_sec, 2), "calib_conf": homog_meta.get("calib_conf", 0.5)})
+                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "law_rule": self.lm_eng.evaluate_spatial_law_trigger(ema_bx, ema_by, prev_we_att, phase_state), "clip_start_sec": round(s_sec, 2), "calib_conf": homog_meta.get("calib_conf", 0.5), "topo_state": topo["topo_state"], "stretch_idx": topo["stretch_idx"], "local_overload": topo["local_overload"], "xgv": xgv})
                 if writer is not None:
                     bgr = (46, 204, 113) if role == "Our_XV" else ((60, 76, 231) if role == "Opponent_XV" else (240, 240, 240))
                     cv2.rectangle(frame, (x1, y1), (x2, y2), bgr, 2)
@@ -219,7 +222,7 @@ class KitAwareVisionEngine:
             writer.release()
             ff = imageio_ffmpeg.get_ffmpeg_exe()
             subprocess.run([ff, "-y", "-i", raw_preview, "-c:v", "libx264", "-pix_fmt", "yuv420p", static_preview], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        df_tracks = self.cal.smooth_offline_trajectory(pd.DataFrame(rows))
+        df_tracks = rts_smooth_trajectory(self.cal.smooth_offline_trajectory(pd.DataFrame(rows)))
         df_events = pd.DataFrame(events)
         df_tracks.to_parquet("data/processed/tactical_match_telemetry.parquet", index=False)
         df_events.to_parquet("data/processed/tactical_match_events.parquet", index=False)

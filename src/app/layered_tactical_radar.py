@@ -21,7 +21,7 @@ def render_unified_tactical_stage(
         for t_abs, grp in win_tracks.groupby("time_sec"):
             rel_t = round(max(0.0, float(t_abs) - base_t), 2)
             r0 = grp.iloc[0]
-            bx, by, st_name = float(r0.get("ball_x", 50.0)), float(r0.get("ball_y", 35.0)), str(r0.get("state", "OPEN_PHASE_ATTACK"))
+            bx, by, st_name = float(r0.get("ball_x_rts", r0.get("ball_x", 50.0))), float(r0.get("ball_y_rts", r0.get("ball_y", 35.0))), str(r0.get("state", "OPEN_PHASE_ATTACK"))
             def_plan = sp_eng.design_defensive_counter(st_name, bx, by, opp_lineout_pct)
             players = [{"id": str(r.get("pos_label", r["track_id"])), "side": str(r["side"]), "x": float(r["x_m"]), "y": float(r["y_m"]), "spd": float(r["speed_mps"])} for _, r in grp.iterrows()]
             frames_payload.append({
@@ -30,7 +30,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
@@ -176,7 +176,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         const liveMargin = (baseMargin + (activeEv ? marginGain : marginGain * 0.4)).toFixed(1);
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
-        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - Live Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
+        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - [${{cur.ev_st || "INFERRED"}} | Overload: ${{cur.ovl >= 0 ? "+"+cur.ovl : cur.ovl}} | xGV: ${{cur.xgv ?? 0}}] - Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
         if (weAttack) {{
           const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield"); const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
           boxAct.style.borderLeftColor = "#10b981";
