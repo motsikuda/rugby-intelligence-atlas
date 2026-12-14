@@ -126,7 +126,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         ctx.setLineDash([4,4]); ctx.strokeStyle = "rgba(255,255,255,0.45)";
         [5, 15, 55, 65].forEach(m => {{ ctx.beginPath(); ctx.moveTo(padX, toY(m)); ctx.lineTo(padX+pw, toY(m)); ctx.stroke(); }}); ctx.setLineDash([]);
         if (!fr) return;
-        const isCut = fr.state === "CLOSEUP_CUT"; if (!isCut) lastWide = fr;
+        const isCut = (fr.state === "CLOSEUP_CUT") && ((fr.players || []).length < 4); if (!isCut) lastWide = fr;
         const cur = lastWide, bx = toX(cur.bx), by = toY(cur.by), dir = cur.dir || 1;
         const weAttack = cur.poss.startsWith(tUs);
 

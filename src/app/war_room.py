@@ -9,6 +9,7 @@ from src.models.wargaming_marl.live_match_theatre import LiveMatchTheatreEngine
 from src.models.wargaming_marl.unified_coaching_brief import generate_layered_intelligence_brief
 from src.app.layered_tactical_radar import render_unified_tactical_stage, render_unified_js
 from src.app.media_server import ensure_media_server
+from src.models.analytics.canonical_metric_registry import compute_window_metrics
 
 st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
 ensure_media_server(8502)
@@ -124,7 +125,9 @@ with col_ucb:
     st.plotly_chart(fig_ucb, width="stretch")
 
 st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
-d1, d2 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})"))
+d1, d2, d3 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Canonical Metric Registry (WP1/WP2)"))
+with d3:
+    st.dataframe(compute_window_metrics(win_tracks, t_us), width="stretch")
 with d1:
     st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")

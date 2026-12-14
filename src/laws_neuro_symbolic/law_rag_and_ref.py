@@ -15,7 +15,10 @@ LAW_CORPUS = [
     {"law": "Law 16.4 & 16.7 (Driving Maul & Collapse)", "text": "A maul consists of the ball carrier and at least one player from each team bound together on their feet. Intentionally collapsing a maul or pulling defenders out of a maul is a penalty. If a maul stops moving forward twice, the ball must be played."},
     {"law": "Law 18.8 (50:22 Kick Rule)", "text": "If the team in possession kicks the ball from inside their own half indirectly into touch inside the opponent's 22-meter line (bouncing in the field of play first), they win the resulting lineout throw—provided the ball was not passed or carried back into their own half by the kicking team."},
     {"law": "Law 19.10 & 19.15 (Scrum Feed & Wheeling)", "text": "The scrum-half must throw the ball straight into the tunnel but may align their shoulder with the middle line. Intentionally wheeling a scrum past 90 degrees or hinging/collapsing the front row results in a penalty or reset."},
-    {"law": "TMO Bunker & 20-Minute Red Card Protocol", "text": "Foul play not meeting an immediate clear red-card threshold is issued a yellow card and sent to the Foul Play Review Officer (Bunker) for an 8-minute review. If upgraded to a 20-minute red card, the team plays down a man for 20 minutes before replacing the player with a bench substitute."}
+    {"law": "TMO Bunker & 20-Minute Red Card Protocol", "text": "Foul play not meeting an immediate clear red-card threshold is issued a yellow card and sent to the Foul Play Review Officer (Bunker) for an 8-minute review. If upgraded to a 20-minute red card, the team plays down a man for 20 minutes before replacing the player with a bench substitute."},
+    {"law": "Law 9.11 (Nov 2026 Hip-Drop Tackle Prohibition)", "text": "Under the November 2026 World Rugby law amendment, a tackler must not grab the ball carrier and drop their body weight onto the back or side of the carrier lower legs (hip-drop tackle), carrying an automatic penalty and TMO Bunker red-card review."},
+    {"law": "Law 16.8 (2026 Maul Wrong-Side Guideline)", "text": "Under the 2026 World Rugby maul application guideline, defenders trapped on the wrong side of a formed driving maul who interfere with ball availability or bind structure incur an immediate penalty without warning."},
+    {"law": "Law 18.8 (Nov 2026 50:22 Clarification)", "text": "Under the November 2026 World Rugby 50:22 clarification, if the opposition touches the ball in flight after a kick from inside the kicking team half before it bounces into touch inside the 22m, the 50:22 lineout throw still stands."},
 ]
 
 class WorldRugbyLawRAG:
@@ -34,6 +37,7 @@ class WorldRugbyLawRAG:
         scores, idxs = self.index.search(q_emb, top_k)
         res = self.df.iloc[idxs[0]].copy()
         res["relevance_score"] = np.round(scores[0], 3)
+        res["law_version_id"] = "world_rugby_2026_11"
         return res
 
 class RefereeBiasSimulator:
