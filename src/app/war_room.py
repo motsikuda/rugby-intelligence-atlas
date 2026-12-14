@@ -2,12 +2,16 @@
 sys.path.append(os.path.abspath("."))
 import joblib, numpy as np, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 from src.laws_neuro_symbolic.law_rag_and_ref import WorldRugbyLawRAG, RefereeBiasSimulator
-from src.models.spatial_cv.tactical_vision_engine import TacticalVisionEngine
+from src.models.spatial_cv.kit_aware_vision import KitAwareVisionEngine
+from src.models.spatial_cv.team_kit_and_memory import TacticalExperienceBank
 from src.models.spatial_cv.set_piece_and_kicking_chess import SetPieceAndKickingEngine
 from src.models.wargaming_marl.live_match_theatre import LiveMatchTheatreEngine
 from src.models.wargaming_marl.unified_coaching_brief import generate_layered_intelligence_brief
+from src.app.layered_tactical_radar import render_unified_tactical_stage, render_unified_js
+from src.app.media_server import ensure_media_server
 
-st.set_page_config(page_title="Rugby Intelligence Atlas | 4-Layer Tactical OS", layout="wide")
+st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
+ensure_media_server(8502)
 
 class SmoothCounterfactualEnsemble:
     def __init__(self, gb, lr): self.gb, self.lr = gb, lr
@@ -18,100 +22,81 @@ class SmoothMarginEnsemble:
     def predict(self, X): return 0.55 * self.gb.predict(X) + 0.45 * self.rg.predict(X)
 
 @st.cache_resource
-def get_engines(): return LiveMatchTheatreEngine(), TacticalVisionEngine()
+def get_engines(): return LiveMatchTheatreEngine(), KitAwareVisionEngine()
 
 eng, vis_eng = get_engines()
 teams = sorted(set(eng.dna["team"]).intersection(set(eng.rosters.groupby("team").filter(lambda g: len(g) >= 23)["team"])))
 ih = teams.index("Zimbabwe") if "Zimbabwe" in teams else 0
 ia = teams.index("Chile") if "Chile" in teams else min(1, len(teams) - 1)
 
-st.markdown("### RUGBY INTELLIGENCE ATLAS — 4-LAYER VIDEO-DRIVEN TACTICAL COMMAND OS")
-c1, c2, c3, c4 = st.columns((1.1, 1.1, 1.1, 1.4))
-t_us = c1.selectbox("Home / Our XV:", teams, index=ih, key="t_us")
+st.markdown("""
+<div style="background:linear-gradient(90deg,#09132b,#0f2922); border:1px solid #1e293b; border-left:5px solid #10b981; border-radius:12px; padding:14px 18px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+  <div>
+    <div style="font-size:18px; font-weight:900; color:#f8fafc; letter-spacing:0.6px;">RUGBY INTELLIGENCE UNIVERSAL MULTI-LAYER TACTICAL COMMAND OS</div>
+    <div style="font-size:12px; color:#94a3b8;">Adaptive Computer Vision • Bayesian Field Triangulation • PyTorch 15-Player GNN • UCB1 Self-Learning Wargamer</div>
+  </div>
+  <div style="background:#070d1d; border:1px solid #10b981; border-radius:20px; padding:5px 14px; font-size:11.5px; color:#10b981; font-weight:700;">
+    Architected by Kudakwashe Antony Motsi
+  </div>
+</div>
+""", unsafe_allow_html=True)
+st.markdown("#### STAGE 1: MATCH CONTEXT & 10-MINUTE TACTICAL BLOCK SELECTOR")
+c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
+t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
 t_opp = c2.selectbox("Opponent XV:", teams, index=ia, key="t_opp")
-env_mode = c3.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
-ref_mode = c4.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
+kit_opts = ("Auto (Team Official Kit)", "Green / White", "Red / Crimson", "Blue / Navy", "White", "Gold / Yellow", "Black")
+us_kit_ov = c3.selectbox(f"{t_us} Kit:", kit_opts, key="uk_ov")
+opp_kit_ov = c4.selectbox(f"{t_opp} Kit:", kit_opts, key="ok_ov")
+env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
+ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
 
 us_23, opp_23 = eng.build_team_23(t_us, env_mode, 6), eng.build_team_23(t_opp, env_mode, 6)
 us_gnn, opp_gnn = eng.score_xv_gnn(us_23), eng.score_xv_gnn(opp_23)
 loophole = eng.find_opponent_loophole(opp_23)
+star_b = us_23.iloc[8:15].sort_values(by="open_play_xPA_per80", ascending=False).iloc[0]["player_name"]
 u_row, o_row = eng.dna[eng.dna["team"] == t_us].iloc[0], eng.dna[eng.dna["team"] == t_opp].iloc[0]
 ref_eval = RefereeBiasSimulator().evaluate(ref_mode, float(u_row["dna_penalties_conceded"]))
-elo_map = dict(zip(eng.elo["team"], eng.elo["current_elo"]))
-elo_gap = elo_map.get(t_us, 1500.0) - elo_map.get(t_opp, 1500.0)
+elo_gap = dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_us, 1500.0) - dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_opp, 1500.0)
 
 tracks_df = pd.read_parquet("data/processed/tactical_match_telemetry.parquet") if os.path.exists("data/processed/tactical_match_telemetry.parquet") else pd.DataFrame()
 events_df = pd.read_parquet("data/processed/tactical_match_events.parquet") if os.path.exists("data/processed/tactical_match_events.parquet") else pd.DataFrame()
+brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
 
-brief = generate_layered_intelligence_brief(
-    t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df
-)
+saved_default = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "static/active_clip.mp4"
+blocks_10m = {
+    "2nd-Half Comeback Surge (47:50–48:40)": (47.83, 48.67),
+    "Block 1: 00–10m (Opening Blitz)": (0.0, 10.0),
+    "Block 2: 10–20m (1st Quarter Structure)": (10.0, 20.0),
+    "Block 3: 20–30m (2nd Quarter Attrition)": (20.0, 30.0),
+    "Block 4: 30–40m (Half-Time Surge)": (30.0, 40.0),
+    "Block 5: 40–50m (2nd-Half Kickoff & Surge)": (40.0, 50.0),
+    "Block 6: 50–60m (GNN Finisher Window)": (50.0, 60.0),
+    "Block 7: 60–70m (Championship Quarter)": (60.0, 70.0),
+    "Block 8: 70–80m (Endgame Red Zone)": (70.0, 80.0),
+}
+b1, b2, b3 = st.columns((1.5, 1.6, 1.1))
+local_p = b1.text_input("Match Film Path (Any Match .mp4):", saved_default, key="loc_p7")
+sel_blk = b2.selectbox("10-Minute Match Quarter / Tactical Window:", list(blocks_10m.keys()), key="blk_10")
+s_min, e_min = blocks_10m[sel_blk]
+b3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+if b3.button("Analyze & Sync 10-Min Block", width="stretch", key="btn_blk"):
+    pbar = st.progress(0.0, text=f"Running Kit-Aware CV & Bayesian Field Triangulation on {sel_blk}...")
+    vis_eng.analyze_match_window(local_p, t_us, t_opp, us_kit_ov, opp_kit_ov, float(o_row["dna_lineout_win_pct"]), float(u_row["dna_passes"]), star_b, sample_fps=4.0, start_sec=s_min * 60.0, end_sec=e_min * 60.0, render_preview=True, progress_cb=lambda pct, msg: pbar.progress(pct, text=msg))
+    st.rerun()
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Layer 3: Baseline vs Optimal Margin", f"{brief['opt_margin']:+.1f} pts", delta=f"{brief['margin_gain']:+.1f} pts Tactical Swing")
-m2.metric("Layer 2: Film-Validated Loophole", f"#{loophole['jersey_num']} {loophole['player_name']}", delta=f"{loophole['missed_tackles']} missed tkl/80")
-m3.metric("Layer 1: YOLOv8 Film Telemetry", f"{len(events_df)} Real Seams", delta=f"{tracks_df['speed_mps'].mean():.2f} m/s Avg Tempo" if len(tracks_df) > 0 else "Ready")
-m4.metric("Layer 4: GNN Finisher Trigger", f"Minute {brief['sub_minute']}", delta=f"Opp Lineout: {o_row['dna_lineout_win_pct']*100:.1f}%")
-st.info(f"**AI TACTICAL VERDICT ({t_us} v {t_opp}):** Target **#{loophole['jersey_num']} {loophole['player_name']}** ({loophole['missed_tackles']} missed tkl/80) & Chile's **{o_row['dna_lineout_win_pct']*100:.1f}% lineout** | Film detected **{len(events_df)} spatial seams** at **{tracks_df['speed_mps'].mean():.2f} m/s** tempo -> Execute **+20% territorial kicks & -30% breakdown penalties** for a **{brief['margin_gain']:+.1f} pt** counterfactual swing (Deploy finishers at **Min {brief['sub_minute']}**).")
-vid_col, pitch_col = st.columns((1.05, 1.25))
-with vid_col:
-    st.subheader("Layer 1: Saved Match Film & Window Analyzer")
-    if os.path.exists("data/processed/annotated_rugby_clip.mp4"):
-        st.video("data/processed/annotated_rugby_clip.mp4")
-    saved_default = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "data/raw/live_match_clip.mp4"
-    st.caption(f"Saved local archive: `{saved_default}` (persists permanently on disk)")
-    local_p = st.text_input("Local Match File Path:", saved_default, key="loc_p4")
-    w1, w2, w3 = st.columns(3)
-    preset = w1.selectbox("Match Slice Preset:", ("2nd-Half Comeback Surge (47:50-48:40)", "1st-Half Chile Blitz (06:30-07:20)", "Final Try Sequence (90:25-91:10)", "Full 2nd Half (43:05-92:26)", "Custom Minutes"), key="pre_w4")
-    presets_map = {"2nd-Half Comeback Surge (47:50-48:40)": (47.8, 48.7), "1st-Half Chile Blitz (06:30-07:20)": (6.5, 7.3), "Final Try Sequence (90:25-91:10)": (90.4, 91.2), "Full 2nd Half (43:05-92:26)": (43.1, 92.4), "Custom Minutes": (0.0, 2.0)}
-    def_s, def_e = presets_map[preset]
-    s_min = w2.number_input("Start Min:", min_value=0.0, max_value=120.0, value=def_s, step=0.5, key="s_min4")
-    e_min = w3.number_input("End Min:", min_value=0.1, max_value=120.0, value=def_e, step=0.5, key="e_min4")
-    if st.button("Extract YOLOv8 Telemetry & Validate Seams (With Live Progress)", key="btn_slice4"):
-        pbar = st.progress(0.0, text="Initializing YOLOv8 + Pitch Homography...")
-        vis_eng.stream_analyze_video(
-            local_p, sample_fps=3.0, start_sec=s_min * 60.0, end_sec=e_min * 60.0,
-            render_preview=((e_min - s_min) <= 15.0),
-            progress_cb=lambda pct, msg: pbar.progress(pct, text=msg)
-        )
-        st.rerun()
-
-with pitch_col:
-    st.subheader("Layer 2: Video-Extracted 2D Pitch & Seam Audit")
-    if len(tracks_df) > 0:
-        win_tracks = tracks_df[(tracks_df["time_sec"] >= s_min * 60.0) & (tracks_df["time_sec"] <= e_min * 60.0)]
-        if len(win_tracks) == 0:
-            win_tracks = tracks_df.iloc[:250]
-        fig_real = px.scatter(
-            win_tracks, x="x_m", y="y_m", animation_frame="clock", color="side",
-            hover_data=["track_id", "speed_mps"], range_x=(0, 100), range_y=(0, 70),
-            color_discrete_map={"Attack_Pod": "#06d6a0", "Defense_Line": "#ef476f"},
-            title=f"Observed Player Coordinates ({t_us} v {t_opp}) — Window {s_min:.1f}m–{e_min:.1f}m"
-        )
-        fig_real.add_shape(type="rect", x0=0, y0=0, x1=100, y1=70, line=dict(color="white", width=2))
-        fig_real.update_traces(marker=dict(size=13, line=dict(color="black", width=1.5)))
-        fig_real.update_layout(height=390)
-        st.plotly_chart(fig_real, width="stretch")
-    if len(events_df) > 0:
-        st.dataframe(events_df[["half", "clock", "gap_m", "channel", "call"]], width="stretch", height=160)
-
+win_tracks = tracks_df[(tracks_df["time_sec"] >= s_min * 60.0) & (tracks_df["time_sec"] <= e_min * 60.0)] if len(tracks_df) > 0 else pd.DataFrame()
+win_events = events_df[(events_df["time_sec"] >= s_min * 60.0) & (events_df["time_sec"] <= e_min * 60.0)] if len(events_df) > 0 else pd.DataFrame()
+fp, ep, uk, ok, edf, v_url = render_unified_tactical_stage(win_tracks, win_events, s_min * 60.0, t_us, t_opp, us_kit_ov, opp_kit_ov, loophole, float(o_row["dna_lineout_win_pct"]), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], star_b, brief["base_margin"])
+render_unified_js(fp, ep, uk, ok, edf, t_us, t_opp, loophole, float(o_row["dna_lineout_win_pct"]), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], v_url, star_b, brief["base_margin"])
 st.divider()
-t_brief, t_war, t_sp, t_law = st.tabs((
-    "Layer 4: Executive Coaching Dossier (Reality vs Assumptions)",
-    f"Layer 3: Counterfactual Wargamer ({t_us} v {t_opp})",
-    f"Layer 2: Set-Piece & 50:22 Lab (vs {t_opp})",
-    "Layer 1 & 3: 23-Man Squads & World Rugby Lawbook"
-))
-with t_brief:
-    st.markdown(brief["brief_md"])
-    st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
-
-with t_war:
+st.markdown("#### STAGE 3: CLOSED-LOOP COUNTERFACTUAL WARGAMER & UCB1 SELF-LEARNING INTELLIGENCE")
+col_cf, col_ucb = st.columns((1.05, 1.15))
+with col_cf:
     cf = joblib.load("src/models/wargaming_marl/counterfactual_models.joblib")
     sc1, sc2, sc3 = st.columns(3)
-    ks = sc1.slider(f"{t_us} Kicks Shift (%):", -30, 50, 20, key="w_ks4")
-    ps = sc2.slider(f"{t_us} Tempo Shift (%):", -30, 50, 25, key="w_ps4")
-    pens = sc3.slider(f"{t_us} Penalty Discipline Shift (%):", -40, 20, -30, key="w_pens4")
+    ks = sc1.slider("Kicks Shift (%):", -30, 50, 20, key="w_ks7")
+    ps = sc2.slider("Tempo Shift (%):", -30, 50, 25, key="w_ps7")
+    pens = sc3.slider("Penalty Shift (%):", -40, 20, -30, key="w_pens7")
     rb, rc = {"pre_elo_diff": elo_gap}, {"pre_elo_diff": elo_gap}
     for col in cf["dna_cols"]:
         vu, vo = float(u_row[f"dna_{col}"]), float(o_row[f"dna_{col}"])
@@ -124,24 +109,24 @@ with t_war:
         d["inter_maul_vs_pen"] = d["dna_mauls_total_us"] * d["dna_penalties_conceded_opp"]
         d["inter_tempo_vs_fitness"] = d["dna_passes_us"] * (1.0 - d["dna_possession_opp"] / 100.0)
     mb, mc = float(cf["margin_model"].predict(pd.DataFrame((rb,))[cf["feature_cols"]])[0]), float(cf["margin_model"].predict(pd.DataFrame((rc,))[cf["feature_cols"]])[0])
-    st.metric(f"{t_us} vs {t_opp} Counterfactual Score Margin", f"{mc:+.1f} pts", delta=f"{(mc - mb):+.1f} pts vs Baseline DNA")
+    st.metric(f"{t_us} vs {t_opp} Counterfactual Margin", f"{mc:+.1f} pts", delta=f"{(mc - mb):+.1f} pts Tactical Swing vs Baseline")
+    lq = st.text_input("Verify Tactic Against World Rugby Lawbook RAG:", "Can we kick a 50:22 after passing back into our own half?", key="lq_10")
+    if lq: st.dataframe(WorldRugbyLawRAG().query(lq, top_k=2)[["law", "text", "relevance_score"]], width="stretch", height=115)
 
-with t_sp:
-    sp1, sp2 = st.columns((1, 2))
-    spt = sp1.selectbox("Set-Piece:", ("Lineout (6-Man Pod)", "Lineout (4-Man Pod)", "Scrum Platform"), key="sp_t4")
-    spc = sp1.selectbox("Strike Call:", ("Tail Ball to 10-12 Switch Strike", "Front Pod to Driving Maul", "No. 8 Blindside Peel"), key="sp_c4")
-    play = SetPieceAndKickingEngine().design_set_piece_play(spt, spc, 70.0)
-    sp1.metric("Expected Gainline Advance", f"+{play['expected_gain_m']} m", delta=f"{play['strike_try_prob_pct']}% Try Prob")
-    fig_sp = go.Figure()
-    fig_sp.add_shape(type="rect", x0=0, y0=0, x1=100, y1=70, fillcolor="rgba(26,98,34,0.85)", line=dict(color="white", width=2))
-    fig_sp.add_trace(go.Scatter(x=play["forwards"][:,0], y=play["forwards"][:,1], mode="markers", marker=dict(size=13, color="orange"), name="Forwards"))
-    fig_sp.add_trace(go.Scatter(x=play["backs"][:,0], y=play["backs"][:,1], mode="markers", marker=dict(size=12, color="cyan"), name="Backs"))
-    fig_sp.add_trace(go.Scatter(x=play["strike_path"][:,0], y=play["strike_path"][:,1], mode="lines+markers", line=dict(color="lime", width=4), name="Strike Vector"))
-    fig_sp.update_layout(xaxis_range=(0,100), yaxis_range=(0,70), height=320, title=f"{t_us} vs {t_opp} — {spt}: {spc}")
-    sp2.plotly_chart(fig_sp, width="stretch")
-with t_law:
+with col_ucb:
+    exp_df = TacticalExperienceBank().df.copy()
+    exp_df["win_pct"] = (exp_df["success_rate"] * 100.0).round(1)
+    fig_ucb = px.bar(exp_df, x="win_pct", y="tactic", color="state", orientation="h", text="avg_gain_m", title="UCB1 Self-Learning Tactical Payoff Posterior (Win % & Avg Gain m)")
+    fig_ucb.update_traces(texttemplate="+%{text}m", textposition="outside")
+    fig_ucb.update_layout(height=310, margin=dict(l=10, r=35, t=35, b=10), xaxis_title="Learned Win Probability (%)", yaxis_title="", showlegend=True)
+    st.plotly_chart(fig_ucb, width="stretch")
+
+st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
+d1, d2 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})"))
+with d1:
+    st.markdown(brief["brief_md"])
+    st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
+with d2:
     r1, r2 = st.columns(2)
-    r1.dataframe(us_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=260)
-    r2.dataframe(opp_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=260)
-    lq = st.text_input("Query Official World Rugby Laws:", "Can we kick a 50:22 after passing back into our own half?", key="lq_7")
-    if lq: st.dataframe(WorldRugbyLawRAG().query(lq, top_k=2)[["law", "text", "relevance_score"]], width="stretch")
+    r1.dataframe(us_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)
+    r2.dataframe(opp_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)

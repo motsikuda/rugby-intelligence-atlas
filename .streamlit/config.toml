@@ -1,0 +1,12 @@
+﻿[server]
+enableStaticServing = true
+maxMessageSize = 1024
+maxUploadSize = 1024
+
+[theme]
+base = "dark"
+primaryColor = "#10b981"
+backgroundColor = "#070d1d"
+secondaryBackgroundColor = "#0f172a"
+textColor = "#f8fafc"
+font = "sans serif"
