@@ -13,7 +13,8 @@ def analyze_pack_topology(players_only: list, bx: float, by: float) -> dict:
     cov = np.cov(p_xy.T) if len(p_xy) >= 3 else np.eye(2)
     evals = np.sort(np.linalg.eigvalsh(cov))
     collin = float(evals[-1] / max(0.15, evals[0]))
-    hull_area = float(ConvexHull(p_xy).volume) if len(p_xy) >= 4 else 12.0
+    try: hull_area = float(ConvexHull(p_xy, qhull_options="QJ").volume) if len(p_xy) >= 4 else 12.0
+    except Exception: hull_area = 4.0
     near = [p for p in players_only if np.hypot(p[2]-bx, p[3]-by) <= 12.0]
     overload = sum(1 if p[1]=="Our_XV" else -1 for p in near)
     return {"topo_state": "LINEOUT_CHAIN" if (collin >= 3.8 and hull_area < 36.0) else ("TIGHT_CLUSTER" if hull_area < 24.0 else "OPEN_SPREAD"), "hull_area": round(hull_area,1), "collinearity": round(collin,2), "local_overload": int(overload), "stretch_idx": round(stretch_idx,1)}
