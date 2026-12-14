@@ -56,14 +56,14 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
     left_green = float(np.mean(green[int(h*0.35):, :int(w * 0.12)] > 0))
     right_green = float(np.mean(green[int(h*0.35):, int(w * 0.88):] > 0))
     zone_tag, goal_side = "MIDFIELD", 0
-    if right_post or right_green < 0.35:
+    if right_post:
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 88.0, "RIGHT 22M / TRY ZONE", 1
-    elif left_post or left_green < 0.35:
+    elif left_post:
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 12.0, "LEFT 22M / TRY ZONE", -1
-    elif solid_cnt >= 1 and dashed_cnt >= 1:
+    elif goal_side == 0 and solid_cnt >= 1 and dashed_cnt >= 1:
         cam_x, zone_tag = 0.82 * cam_x + 0.18 * 50.0, "HALFWAY_10M_ZONE"
     elif solid_cnt >= 1:
         zone_tag = "22M_SOLID_LINE"
 
-    homog_meta = {"y_fl": y_far_left / h, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy}
+    homog_meta = {"y_fl": y_far_left / h, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else 0.0)), 2)}
     return gray, cam_x, 35.0, zone_tag, goal_side, homog_meta

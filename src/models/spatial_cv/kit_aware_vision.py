@@ -110,8 +110,9 @@ class KitAwareVisionEngine:
             px_per_m = med_h / 1.85
             prev_gray, cam_x, cam_y, zone_tag, goal_side, homog_meta = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
             goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
-            if goal_side == 1: cam_x = 0.55 * cam_x + 0.45 * 86.0
-            elif goal_side == -1: cam_x = 0.55 * cam_x + 0.45 * 14.0
+            if goal_side != 0:
+                goal_side = -1 if (not prev_we_att and t_sec < 2580.0) or (prev_we_att and t_sec >= 2580.0) else 1
+                cam_x = ema_bx = stab.smooth_bx = 91.0 if goal_side == 1 else 9.0
 
             direct_ball_xy, ball_airborne = None, False
             if len(ball_dets) > 0:
@@ -130,7 +131,8 @@ class KitAwareVisionEngine:
                 zoom_span = float(np.clip(48.0 * (65.0 / max(med_h, 42.0)), 24.0, 52.0))
                 xm, ym = self.cal.project_point(fx / max(w, 1), fy / max(h, 1), cam_x, zoom_span, homog_meta)
                 foot_roi = frame[max(0, int(box[3])-14):min(h, int(box[3])+10), max(0, int(box[0])-8):min(w, int(box[2])+8)]
-                if foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([28, 30, 30]), np.array([92, 255, 255])) > 0)) < 0.22:
+                is_dive_box = ((box[2]-box[0])/max(1.0,box[3]-box[1])) >= 1.25
+                if (not is_dive_box) and foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([28, 30, 30]), np.array([92, 255, 255])) > 0)) < 0.22:
                     continue
                 role = self._classify_torso_role(frame, box, us_kit, opp_kit)
                 spd = 0.0
@@ -158,6 +160,7 @@ class KitAwareVisionEngine:
                     ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)
                     if phase_state == "OPEN_PHASE_ATTACK": phase_state = "RUCK_BREAKDOWN"
                 if phase_state == "LINEOUT_CONTEST" and med_h >= 130.0: phase_state = "SCRUM_PLATFORM"
+                if phase_state == "LINEOUT_CONTEST": ema_by = 62.0 if float(np.median(ys)) >= 35.0 else 8.0
                 if dive_det: phase_state = "DIVE_FOR_TRY_WINDOW"
                 if any(((r[5][2]-r[5][0])/max(1,r[5][3]-r[5][1])) >= 0.62 for r in frame_entities if r[1]=="Referee"): phase_state = "PENALTY_ADVANTAGE_FREE_PLAY"
                 us_mx = float(np.mean([x[2] for x in players_only if x[1]=="Our_XV"])) if any(x[1]=="Our_XV" for x in players_only) else 50.0; op_mx = float(np.mean([x[2] for x in players_only if x[1]=="Opponent_XV"])) if any(x[1]=="Opponent_XV" for x in players_only) else 50.0
@@ -190,7 +193,7 @@ class KitAwareVisionEngine:
             pos_labels = self._assign_rugby_positions(frame_entities, ema_bx, ema_by, attack_dir)
             for tid, role, xm, ym, spd, (x1, y1, x2, y2) in frame_entities:
                 plab = "REF" if role == "Referee" else pos_labels.get(tid, f"#{tid}")
-                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "law_rule": self.lm_eng.evaluate_spatial_law_trigger(ema_bx, ema_by, prev_we_att, phase_state), "clip_start_sec": round(s_sec, 2)})
+                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "law_rule": self.lm_eng.evaluate_spatial_law_trigger(ema_bx, ema_by, prev_we_att, phase_state), "clip_start_sec": round(s_sec, 2), "calib_conf": homog_meta.get("calib_conf", 0.5)})
                 if writer is not None:
                     bgr = (46, 204, 113) if role == "Our_XV" else ((60, 76, 231) if role == "Opponent_XV" else (240, 240, 240))
                     cv2.rectangle(frame, (x1, y1), (x2, y2), bgr, 2)

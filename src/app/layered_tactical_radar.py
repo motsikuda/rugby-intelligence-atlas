@@ -30,7 +30,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
@@ -97,7 +97,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
       const baseMargin = {float(base_margin)}, marginGain = {float(margin_gain)}, refSec = {float(ref_jackal_sec)};
       const vid = document.getElementById("master-vid"), wrap = document.getElementById("pitch-wrap"), canvas = document.getElementById("stadium-canvas"), ctx = canvas.getContext("2d");
       const txtSit = document.getElementById("txt-sit"), txtAct = document.getElementById("txt-act"), boxSit = document.getElementById("box-sit"), boxAct = document.getElementById("box-act");
-      let showRoles = true, showSP = true, showVuln = true;
+      let showRoles = true, showSP = true, showVuln = true, showGhost = true;
 
       document.getElementById("tog-roles").onclick = (e) => {{ showRoles = !showRoles; e.target.style.background = showRoles ? "#f59e0b" : "#334155"; syncToVideo(); }};
       document.getElementById("tog-sp").onclick = (e) => {{ showSP = !showSP; e.target.style.background = showSP ? "#38bdf8" : "#334155"; syncToVideo(); }};
@@ -158,7 +158,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
           ctx.fillStyle = "#fff"; ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center"; ctx.fillText(p.id, px, py + 2.8);
         }});
-        ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI*2); ctx.fillStyle = "#fde047"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.8; ctx.stroke();
+        if ((cur.conf||0.5) < 0.5) {{ ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle="#fbbf24"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI*2); ctx.stroke(); ctx.restore(); }} if (showGhost) {{ [-14,-5,5,14].forEach(dy => {{ const gx=Math.max(padX+8,Math.min(W-padX-8,bx+(weAttack?1:-1)*pw*0.07)); const gy=Math.max(padY+8,Math.min(H-padY-8,by+dy*2.2)); ctx.save(); ctx.setLineDash([2,2]); ctx.strokeStyle="rgba(56,189,248,0.65)"; ctx.beginPath(); ctx.arc(gx,gy,6,0,Math.PI*2); ctx.stroke(); ctx.restore(); }}); }} ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI*2); ctx.fillStyle = "#fde047"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.8; ctx.stroke();
         ctx.fillStyle = "rgba(7,13,29,0.88)"; ctx.fillRect(padX, 2, pw, padY - 4);
         ctx.fillStyle = isCut ? "#fbbf24" : "#10b981"; ctx.font = "bold 10.5px sans-serif"; ctx.textAlign = "left";
         ctx.fillText(isCut ? `CLOCK ${{fr.clock}} | CLOSE-UP CUT (HOLDING SHAPE)` : `CLOCK ${{fr.clock}} | ${{cur.poss.toUpperCase()}} [${{cur.state}} | ${{cur.zone}}]`, padX + 6, padY - 7);
