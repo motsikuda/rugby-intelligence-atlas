@@ -11,6 +11,8 @@ from src.models.spatial_cv.live_match_analytics import LiveMatchAnalyticsTracker
 from src.models.spatial_cv.state_stabilizer import TacticalStateStabilizer
 from src.models.spatial_cv.scorebug_triangulator import BroadcastScorebugTriangulator
 from src.models.spatial_cv.rugby_formation_grammar import classify_rugby_formation
+from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
+from src.models.spatial_cv.rugby_landmark_detector import RugbyLandmarkAndLawEngine
 
 class KitAwareVisionEngine:
     def __init__(self, weights_path: str = "yolov8n.pt"):
@@ -31,6 +33,9 @@ class KitAwareVisionEngine:
         opp_score = sum(float(np.count_nonzero(cv2.inRange(hsv, np.array(lo), np.array(hi)))) / px for lo, hi in opp_kit["hsv_ranges"])
         if ref_score > 0.38 and ref_score > max(us_score, opp_score):
             return "Referee"
+        if getattr(self, "cal", None) is not None and self.cal.us_lab is not None and self.cal.opp_lab is not None:
+            lab_m = np.median(cv2.cvtColor(crop, cv2.COLOR_BGR2LAB).reshape(-1, 3), axis=0)
+            if np.linalg.norm(lab_m - self.cal.opp_lab) < np.linalg.norm(lab_m - self.cal.us_lab) * 0.92: return "Opponent_XV"
         return "Our_XV" if (us_score * 0.85) >= opp_score else "Opponent_XV"
 
     def _assign_rugby_positions(self, entities: list, bx: float, by: float, attack_dir: int) -> dict:
@@ -72,6 +77,9 @@ class KitAwareVisionEngine:
         total_vid_sec = total_frames / src_fps if total_frames > 0 else end_sec
         s_sec, e_sec = max(0.0, float(start_sec)), min(float(end_sec), total_vid_sec) if total_vid_sec > 0 else float(end_sec)
         start_f, end_f, stride = int(s_sec * src_fps), int(e_sec * src_fps), max(1, int(round(src_fps / sample_fps)))
+        self.cal = StadiumEnvironmentCalibrator()
+        self.lm_eng = RugbyLandmarkAndLawEngine()
+        self.cal.calibrate_from_video(cap, start_f, end_f, self.model, us_kit, opp_kit)
         if start_f > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
         raw_preview, static_preview = "data/processed/raw_vision_preview.mp4", "static/active_clip.mp4"
@@ -93,14 +101,17 @@ class KitAwareVisionEngine:
 
             t_sec = round(s_sec + (sampled_idx / sample_fps), 2)
             clock_str = f"{int(t_sec//60):02d}:{int(t_sec%60):02d}"
-            yolo_res = self.model.track(frame, persist=True, tracker="bytetrack.yaml", imgsz=1280, classes=[0, 32], conf=0.18, verbose=False)[0]
+            yolo_res = self.model.track(frame, persist=True, tracker="bytetrack.yaml", imgsz=640, classes=[0, 32], conf=0.14, verbose=False)[0]
             dets = sv.Detections.from_ultralytics(yolo_res)
             ball_dets, person_dets = dets[dets.class_id == 32], dets[dets.class_id == 0]
 
             box_heights = (person_dets.xyxy[:, 3] - person_dets.xyxy[:, 1]) if len(person_dets) > 0 else np.array([75.0])
             med_h = float(np.clip(np.median(box_heights), 35.0, 260.0))
             px_per_m = med_h / 1.85
-            prev_gray, cam_x, cam_y, zone_tag, near_touch, turf_ang = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
+            prev_gray, cam_x, cam_y, zone_tag, goal_side, homog_meta = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
+            goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
+            if goal_side == 1: cam_x = 0.55 * cam_x + 0.45 * 86.0
+            elif goal_side == -1: cam_x = 0.55 * cam_x + 0.45 * 14.0
 
             direct_ball_xy, ball_airborne = None, False
             if len(ball_dets) > 0:
@@ -115,8 +126,8 @@ class KitAwareVisionEngine:
                 box = person_dets.xyxy[idx_d]
                 tid = int(person_dets.tracker_id[idx_d]) if person_dets.tracker_id is not None else idx_d
                 fx, fy = float((box[0] + box[2]) / 2.0), float(box[3])
-                xm = float(np.clip(cam_x + ((fx - w / 2.0) / max(w, 1)) * 42.0, 2.0, 98.0))
-                ym = float(np.clip(6.0 + ((fy - h * 0.14) / max(h * 0.85, 1)) * 58.0, 5.0, 65.0))
+                zoom_span = float(np.clip(48.0 * (65.0 / max(med_h, 42.0)), 24.0, 52.0))
+                xm, ym = self.cal.project_point(fx / max(w, 1), fy / max(h, 1), cam_x, zoom_span, homog_meta)
                 foot_roi = frame[max(0, int(box[3])-14):min(h, int(box[3])+10), max(0, int(box[0])-8):min(w, int(box[2])+8)]
                 if foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([28, 30, 30]), np.array([92, 255, 255])) > 0)) < 0.22:
                     continue
@@ -140,7 +151,18 @@ class KitAwareVisionEngine:
                 raw_by = direct_ball_xy[1] if direct_ball_xy else float(np.average(ys, weights=1.0 + spds))
                 ema_bx, ema_by = 0.65 * ema_bx + 0.35 * raw_bx, 0.65 * ema_by + 0.35 * raw_by
                 ball_dx = abs(ema_bx - prev_bx)
-                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att)
+                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, 1 if t_sec < 2400.0 else -1)
+                is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
+                if is_pile and pile_px is not None:
+                    ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)
+                    if phase_state == "OPEN_PHASE_ATTACK": phase_state = "RUCK_BREAKDOWN"
+                if phase_state == "LINEOUT_CONTEST" and med_h >= 130.0: phase_state = "SCRUM_PLATFORM"
+                if phase_state == "LINEOUT_CONTEST" and med_h >= 130.0: phase_state = "SCRUM_PLATFORM"
+                if dive_det: phase_state = "DIVE_FOR_TRY_WINDOW"
+                if any(((r[5][2]-r[5][0])/max(1,r[5][3]-r[5][1])) >= 0.62 for r in frame_entities if r[1]=="Referee"): phase_state = "PENALTY_ADVANTAGE_FREE_PLAY"
+                us_mx = float(np.mean([x[2] for x in players_only if x[1]=="Our_XV"])) if any(x[1]=="Our_XV" for x in players_only) else 50.0; op_mx = float(np.mean([x[2] for x in players_only if x[1]=="Opponent_XV"])) if any(x[1]=="Opponent_XV" for x in players_only) else 50.0
+                if goal_side == 1 and us_mx > op_mx: possession, attack_dir, prev_we_att = f"{t_opp} Attacking (Left to Right) - {t_us} Goal-Line Defense", 1, False
+                elif goal_side == -1 and us_mx < op_mx: possession, attack_dir, prev_we_att = f"{t_opp} Attacking (Right to Left) - {t_us} Goal-Line Defense", -1, False
                 kick_note = ""
 
                 opp_defs = sorted(opp_pts, key=lambda p: p[3])
@@ -168,7 +190,7 @@ class KitAwareVisionEngine:
             pos_labels = self._assign_rugby_positions(frame_entities, ema_bx, ema_by, attack_dir)
             for tid, role, xm, ym, spd, (x1, y1, x2, y2) in frame_entities:
                 plab = "REF" if role == "Referee" else pos_labels.get(tid, f"#{tid}")
-                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "clip_start_sec": round(s_sec, 2)})
+                rows.append({"sampled_idx": sampled_idx, "time_sec": t_sec, "clock": clock_str, "track_id": tid, "pos_label": plab, "side": role, "x_m": round(xm, 2), "y_m": round(ym, 2), "speed_mps": round(spd, 2), "ball_x": round(ema_bx, 2), "ball_y": round(ema_by, 2), "state": phase_state, "play_type": play_type, "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "tackles": m_stats["tackles"], "linebreaks": m_stats["linebreaks"], "fatigue": m_stats["pack_fatigue_pct"], "try_prob": m_stats["try_prob_pct"], "top_ch": m_stats["top_channel"], "law_rule": self.lm_eng.evaluate_spatial_law_trigger(ema_bx, ema_by, prev_we_att, phase_state), "clip_start_sec": round(s_sec, 2)})
                 if writer is not None:
                     bgr = (46, 204, 113) if role == "Our_XV" else ((60, 76, 231) if role == "Opponent_XV" else (240, 240, 240))
                     cv2.rectangle(frame, (x1, y1), (x2, y2), bgr, 2)
@@ -192,7 +214,8 @@ class KitAwareVisionEngine:
             writer.release()
             ff = imageio_ffmpeg.get_ffmpeg_exe()
             subprocess.run([ff, "-y", "-i", raw_preview, "-c:v", "libx264", "-pix_fmt", "yuv420p", static_preview], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        df_tracks, df_events = pd.DataFrame(rows), pd.DataFrame(events)
+        df_tracks = self.cal.smooth_offline_trajectory(pd.DataFrame(rows))
+        df_events = pd.DataFrame(events)
         df_tracks.to_parquet("data/processed/tactical_match_telemetry.parquet", index=False)
         df_events.to_parquet("data/processed/tactical_match_events.parquet", index=False)
         if progress_cb is not None:

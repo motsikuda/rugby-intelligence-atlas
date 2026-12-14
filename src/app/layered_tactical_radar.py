@@ -30,7 +30,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
@@ -128,14 +128,14 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         if (!fr) return;
         const isCut = fr.state === "CLOSEUP_CUT"; if (!isCut) lastWide = fr;
         const cur = lastWide, bx = toX(cur.bx), by = toY(cur.by), dir = cur.dir || 1;
-        const weAttack = cur.poss.includes(tUs);
+        const weAttack = cur.poss.startsWith(tUs);
 
         if (showSP) {{
           ctx.fillStyle = weAttack ? "rgba(251, 191, 36, 0.22)" : "rgba(56, 189, 248, 0.22)";
           ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.fill();
           ctx.strokeStyle = weAttack ? "#fbbf24" : "#38bdf8"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.stroke();
           ctx.fillStyle = "#fde047"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF COUNTER: ${{cur.state.replace(/_/g," ")}}`, bx, Math.max(padY + 12, by - 22));
+          ctx.fillText(weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF WALL: ${{cur.state.replace(/_/g," ")}}`, bx, Math.max(padY + 12, by - 22));
         }}
         if (showVuln) {{
           const defs = cur.players.filter(p => p.side === (weAttack ? "Opponent_XV" : "Our_XV"));
@@ -148,7 +148,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         }}
         if (showRoles && activeEv && activeEv.gap >= 4.8) {{
           const targetY = activeEv.channel.includes("Right") ? toY(54) : (activeEv.channel.includes("Left") ? toY(16) : toY(35));
-          const sx2 = Math.max(padX + 10, Math.min(W - padX - 10, bx + (weAttack ? dir : -dir) * pw * 0.18));
+          const sx2 = Math.max(padX + 10, Math.min(W - padX - 10, bx + dir * pw * 0.16));
           ctx.strokeStyle = weAttack ? "#38bdf8" : "#f59e0b"; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(sx2, targetY); ctx.stroke();
         }}
         cur.players.forEach((p, idxP) => {{
@@ -172,11 +172,11 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         for (let i = 0; i < frames.length; i++) {{ const d = Math.abs(frames[i].t - curT); if (d < minDiff) {{ minDiff = d; closest = frames[i]; }} }}
         const activeEv = events.find(e => Math.abs(e.t - curT) <= 2.4);
         drawStadium(closest, activeEv);
-        const cur = lastWide, weAttack = cur.poss.includes(tUs);
+        const cur = lastWide, weAttack = cur.poss.startsWith(tUs);
         const liveMargin = (baseMargin + (activeEv ? marginGain : marginGain * 0.4)).toFixed(1);
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
-        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b> | Win Prob: <b style="color:#10b981;">${{winPct}}% (${{liveMargin > 0 ? '+' : ''}}${{liveMargin}} pts)</b>`;
+        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - Live Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
         if (weAttack) {{
           const learned = expBank.find(x => x.state === cur.state) || expBank[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
           boxAct.style.borderLeftColor = "#10b981";

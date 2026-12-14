@@ -109,6 +109,7 @@ with col_cf:
         d["inter_maul_vs_pen"] = d["dna_mauls_total_us"] * d["dna_penalties_conceded_opp"]
         d["inter_tempo_vs_fitness"] = d["dna_passes_us"] * (1.0 - d["dna_possession_opp"] / 100.0)
     mb, mc = float(cf["margin_model"].predict(pd.DataFrame((rb,))[cf["feature_cols"]])[0]), float(cf["margin_model"].predict(pd.DataFrame((rc,))[cf["feature_cols"]])[0])
+    obs_tkl = int(win_tracks["tackles"].max()) if ("tackles" in win_tracks.columns and len(win_tracks)>0) else 0; obs_lb = int(win_tracks["linebreaks"].max()) if ("linebreaks" in win_tracks.columns and len(win_tracks)>0) else 0; st.caption(f"Film-Linked Baseline ({sel_blk}): {obs_tkl} Tackles and {obs_lb} Linebreaks observed - Simulating Counterfactual Shift:")
     st.metric(f"{t_us} vs {t_opp} Counterfactual Margin", f"{mc:+.1f} pts", delta=f"{(mc - mb):+.1f} pts Tactical Swing vs Baseline")
     lq = st.text_input("Verify Tactic Against World Rugby Lawbook RAG:", "Can we kick a 50:22 after passing back into our own half?", key="lq_10")
     if lq: st.dataframe(WorldRugbyLawRAG().query(lq, top_k=2)[["law", "text", "relevance_score"]], width="stretch", height=115)

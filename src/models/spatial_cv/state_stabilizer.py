@@ -3,7 +3,7 @@ import numpy as np
 
 class TacticalStateStabilizer:
     """Fuses multi-cue pitch triangulation with smooth Kalman-like glide and temporal state hysteresis."""
-    def __init__(self, lock_frames: int = 5):
+    def __init__(self, lock_frames: int = 3):
         self.lock_frames = lock_frames
         self.smooth_x = 50.0
         self.smooth_y = 35.0
@@ -27,7 +27,7 @@ class TacticalStateStabilizer:
             if len(self._state_buf) > self.lock_frames:
                 self._state_buf.pop(0)
             top_st, cnt = Counter(self._state_buf).most_common(1)[0]
-            if cnt >= max(3, self.lock_frames - 1):
+            if cnt >= 2:
                 self.locked_state = top_st
 
             self._dir_buf.append(int(raw_dir))

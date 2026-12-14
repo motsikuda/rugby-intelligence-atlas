@@ -29,10 +29,10 @@ class LiveMatchAnalyticsTracker:
             self.pack_fatigue_pct = round(0.86 * self.pack_fatigue_pct + 0.14 * min(65.0, decay), 1)
 
         # Realistic Collision Physics: Tackle if attacker slows (<4.2 m/s); Linebreak only if attacker pierces past defender at >4.2 m/s
-        if (t_sec - self._last_collision_sec) >= 2.4 and us and opp:
+        if (t_sec - self._last_collision_sec) >= 1.8 and us and opp:
             for a in us:
                 for d in opp:
-                    if np.hypot(a[2] - d[2], a[3] - d[3]) <= 1.4:
+                    if np.hypot(a[2] - d[2], a[3] - d[3]) <= 3.4:
                         self._last_collision_sec = t_sec
                         ch = self._channel_name(a[3])
                         pierced = (a[2] > d[2] + 0.6) if attack_dir == 1 else (a[2] < d[2] - 0.6)

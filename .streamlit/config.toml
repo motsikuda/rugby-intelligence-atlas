@@ -1,4 +1,4 @@
-﻿[server]
+[server]
 enableStaticServing = true
 maxMessageSize = 1024
 maxUploadSize = 1024

@@ -8,3 +8,8 @@ data/raw/*
 
 *.mp4
 
+
+data/raw/*.mp4
+static/*.mp4
+.venv*
+__pycache__/
