@@ -121,6 +121,7 @@ class KitAwareVisionEngine:
                 ball_airborne = by_px < (med_head_y - 10.0); goalpost_vis = (zone_tag == 'TRY_ZONE_RIGHT')
                 direct_ball_xy = (float(np.clip(cam_x + (bx_px - w / 2.0) / (px_per_m * 1.15), 1.0, 99.0)), float(np.clip(cam_y + (by_px - h / 2.0) / (px_per_m * 0.85), 2.0, 68.0)))
 
+            zoom_span = float(np.clip(48.0 * (65.0 / max(med_h, 42.0)), 24.0, 52.0))
             frame_entities = []
             for idx_d in range(len(person_dets)):
                 box = person_dets.xyxy[idx_d]
@@ -151,12 +152,11 @@ class KitAwareVisionEngine:
                 raw_by = direct_ball_xy[1] if direct_ball_xy else float(np.average(ys, weights=1.0 + spds))
                 ema_bx, ema_by = 0.65 * ema_bx + 0.35 * raw_bx, 0.65 * ema_by + 0.35 * raw_by
                 ball_dx = abs(ema_bx - prev_bx)
-                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, 1 if t_sec < 2400.0 else -1)
+                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, 1 if t_sec < 2580.0 else -1)
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:
                     ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)
                     if phase_state == "OPEN_PHASE_ATTACK": phase_state = "RUCK_BREAKDOWN"
-                if phase_state == "LINEOUT_CONTEST" and med_h >= 130.0: phase_state = "SCRUM_PLATFORM"
                 if phase_state == "LINEOUT_CONTEST" and med_h >= 130.0: phase_state = "SCRUM_PLATFORM"
                 if dive_det: phase_state = "DIVE_FOR_TRY_WINDOW"
                 if any(((r[5][2]-r[5][0])/max(1,r[5][3]-r[5][1])) >= 0.62 for r in frame_entities if r[1]=="Referee"): phase_state = "PENALTY_ADVANTAGE_FREE_PLAY"
@@ -200,6 +200,8 @@ class KitAwareVisionEngine:
                 writer.write(frame)
             if sampled_idx % 8 == 0:
                 sb = bug_tri.inspect_frame(frame, t_sec, clock_str)
+                if sb.get("sub_event"):
+                    events.append({"time_sec": t_sec, "half": "1st Half" if t_sec < 2580 else "2nd Half", "clock": clock_str, "state": "SUBSTITUTION_WINDOW", "play_type": "FINISHER_SUB", "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "gap_m": 5.0, "channel": "Bench Rotation", "ball_x": round(ema_bx, 1), "ball_y": round(ema_by, 1), "situational": sb["sub_event"], "fwd_action": "Forwards: Fresh tight-five energy at breakdown", "back_action": f"Backs: Deploy {star_runner} into wide seams", "call": sb["sub_event"]})
                 if sb.get("score_event"):
                     events.append({"time_sec": t_sec, "half": "1st Half" if t_sec < 2580 else "2nd Half", "clock": clock_str, "state": "SCORE_CONFIRMED", "play_type": "SCORE", "possession": possession, "attack_dir": attack_dir, "zone_tag": zone_tag, "gap_m": 6.0, "channel": "Scoreboard Confirmed", "ball_x": round(ema_bx, 1), "ball_y": round(ema_by, 1), "situational": sb["score_event"] + " | " + sb["card_alert"], "fwd_action": "Forwards: Reset kickoff pod & chase", "back_action": "Backs: Set exit receiver & kick-chase wall", "call": sb["score_event"]})
             if progress_cb is not None and sampled_idx % 4 == 0:

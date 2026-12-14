@@ -62,7 +62,7 @@ tracks_df = pd.read_parquet("data/processed/tactical_match_telemetry.parquet") i
 events_df = pd.read_parquet("data/processed/tactical_match_events.parquet") if os.path.exists("data/processed/tactical_match_events.parquet") else pd.DataFrame()
 brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
 
-saved_default = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "static/active_clip.mp4"
+saved_default = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "static/sample_clip.mp4"
 blocks_10m = {
     "2nd-Half Comeback Surge (47:50–48:40)": (47.83, 48.67),
     "Block 1: 00–10m (Opening Blitz)": (0.0, 10.0),
@@ -94,9 +94,10 @@ col_cf, col_ucb = st.columns((1.05, 1.15))
 with col_cf:
     cf = joblib.load("src/models/wargaming_marl/counterfactual_models.joblib")
     sc1, sc2, sc3 = st.columns(3)
-    ks = sc1.slider("Kicks Shift (%):", -30, 50, 20, key="w_ks7")
-    ps = sc2.slider("Tempo Shift (%):", -30, 50, 25, key="w_ps7")
-    pens = sc3.slider("Penalty Shift (%):", -40, 20, -30, key="w_pens7")
+    td = brief.get("telemetry_deltas", {})
+    ks = sc1.slider("Kicks Shift (%):", -30, 50, int(td.get("rec_kick_shift", 20)), key="w_ks7")
+    ps = sc2.slider("Tempo Shift (%):", -30, 50, int(td.get("rec_tempo_shift", 25)), key="w_ps7")
+    pens = sc3.slider("Penalty Shift (%):", -40, 20, int(td.get("rec_pen_shift", -30)), key="w_pens7")
     rb, rc = {"pre_elo_diff": elo_gap}, {"pre_elo_diff": elo_gap}
     for col in cf["dna_cols"]:
         vu, vo = float(u_row[f"dna_{col}"]), float(o_row[f"dna_{col}"])

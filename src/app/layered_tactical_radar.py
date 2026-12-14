@@ -178,7 +178,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
         txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - Live Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
         if (weAttack) {{
-          const learned = expBank.find(x => x.state === cur.state) || expBank[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
+          const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield"); const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
           boxAct.style.borderLeftColor = "#10b981";
           txtAct.innerHTML = `<span style="color:#10b981;font-weight:700;">ATTACKING PLAY (${{learned.tactic}} — ${{(learned.success_rate*100).toFixed(0)}}% UCB1):</span><br><span style="color:#fbbf24;">● Forwards:</span> Secure <1.2s ruck / set pod | <span style="color:#38bdf8;">● Backs:</span> Route to <b>${{starRunner}}</b> (${{cur.tch}})`;
         }} else {{

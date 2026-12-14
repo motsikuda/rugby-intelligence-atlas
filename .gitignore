@@ -13,3 +13,5 @@ data/raw/*.mp4
 static/*.mp4
 .venv*
 __pycache__/
+
+!static/sample_clip.mp4
