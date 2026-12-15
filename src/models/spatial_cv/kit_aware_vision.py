@@ -113,7 +113,7 @@ class KitAwareVisionEngine:
             goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
             if goal_side != 0:
                 pass
-                cam_x = ema_bx = stab.smooth_bx = 91.0 if goal_side == 1 else 9.0
+                cam_x = 0.72 * cam_x + 0.28 * (88.0 if goal_side == 1 else 12.0)
 
             direct_ball_xy, ball_airborne = None, False
             if len(ball_dets) > 0:

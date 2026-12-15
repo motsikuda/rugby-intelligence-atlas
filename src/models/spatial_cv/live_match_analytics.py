@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 
 class LiveMatchAnalyticsTracker:
     """Tracks realistic tackles (~88%), true linebreaks (~12%), channel penetration, pack fatigue & try probability."""
@@ -26,7 +26,7 @@ class LiveMatchAnalyticsTracker:
             if self.baseline_pack_spd is None:
                 self.baseline_pack_spd = max(3.6, cur_spd)
             decay = max(0.0, (self.baseline_pack_spd - cur_spd) / self.baseline_pack_spd) * 100.0
-            self.pack_fatigue_pct = round(0.86 * self.pack_fatigue_pct + 0.14 * min(65.0, decay), 1)
+            step_load = 0.08 if cur_spd > 4.2 else (0.03 if cur_spd > 1.8 else -0.05); self.pack_fatigue_pct = round(float(np.clip(self.pack_fatigue_pct + step_load, 4.0, 78.0)), 1)
 
         # Realistic Collision Physics: Tackle if attacker slows (<4.2 m/s); Linebreak only if attacker pierces past defender at >4.2 m/s
         if (t_sec - self._last_collision_sec) >= 1.8 and us and opp:

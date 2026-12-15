@@ -27,7 +27,7 @@ def rts_smooth_trajectory(df: pd.DataFrame) -> pd.DataFrame:
     bx, by = f["ball_x"].values.copy(), f["ball_y"].values.copy()
     for i in range(1, len(bx)):
         a = float(w[i] / (w[i] + 0.35))
-        bx[i], by[i] = a*bx[i] + (1-a)*bx[i-1], a*by[i] + (1-a)*by[i-1]
+        dx, dy = float(np.clip(bx[i]-bx[i-1], -7.0, 7.0)), float(np.clip(by[i]-by[i-1], -5.5, 5.5)); bx[i], by[i] = bx[i-1] + a*dx, by[i-1] + a*dy
     for i in range(len(bx)-2, -1, -1):
         if w[i+1] > w[i] * 1.4:
             bx[i], by[i] = 0.55*bx[i] + 0.45*bx[i+1], 0.55*by[i] + 0.45*by[i+1]
