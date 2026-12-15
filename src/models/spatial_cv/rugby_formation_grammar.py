@@ -9,7 +9,11 @@ def classify_rugby_formation(players_only: list, t_us: str, t_opp: str, ema_bx: 
     opp_near = sorted(opp_pts, key=lambda p: np.hypot(p[2] - ema_bx, p[3] - ema_by))[:3]
     us_mom = sum(p[4] for p in us_near) + len(us_near) * 1.5
     opp_mom = sum(p[4] for p in opp_near) + len(opp_near) * 1.5
-    we_attack = us_mom >= opp_mom if (us_near or opp_near) else prev_we_attack
+    us_asp = (np.std([p[3] for p in us_pts])/max(1.2, np.std([p[2] for p in us_pts]))) if len(us_pts) >= 3 else 2.0
+    op_asp = (np.std([p[3] for p in opp_pts])/max(1.2, np.std([p[2] for p in opp_pts]))) if len(opp_pts) >= 3 else 2.0
+    if us_asp >= 2.6 and op_asp <= 1.9: we_attack = False
+    elif op_asp >= 2.6 and us_asp <= 1.9: we_attack = True
+    else: we_attack = us_mom >= opp_mom if (us_near or opp_near) else prev_we_attack
     attack_dir = (-1 if ema_bx <= 22.0 else (1 if ema_bx >= 78.0 else (half_our_dir if we_attack else -half_our_dir)))
     arrow = "Left to Right" if attack_dir == 1 else "Right to Left"
     possession = f"{t_us} Attacking ({arrow})" if we_attack else f"{t_opp} Attacking ({arrow}) - {t_us} Defending"
