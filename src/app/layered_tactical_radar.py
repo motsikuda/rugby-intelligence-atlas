@@ -140,7 +140,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.fill();
           ctx.strokeStyle = weAttack ? "#fbbf24" : "#38bdf8"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.stroke();
           ctx.fillStyle = "#fde047"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          const lblTxt = weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF: ${{cur.state.replace(/_/g," ")}}`; const ly = Math.max(padY + 16, by - 30); ctx.fillStyle="rgba(7,13,29,0.82)"; ctx.fillRect(bx-68, ly-10, 136, 13); ctx.fillStyle="#fde047"; ctx.fillText(lblTxt, bx, ly);
+          const defMap = {"OPEN_PHASE_ATTACK":"13-MAN DRIFT WALL","RUCK_BREAKDOWN":"2-PILLAR RUCK GUARD","RED_ZONE_GOAL_LINE_STAND":"GOAL-LINE STAND","SCRUM_PLATFORM":"SCRUM BLITZ WALL","LINEOUT_CONTEST":"POD MIRROR + SWEEP"}; const lblTxt = weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF: ${{defMap[cur.state] || "DEFENSIVE WALL"}}`; const ly = Math.max(padY + 16, by - 30); ctx.fillStyle = weAttack ? "rgba(6,78,59,0.92)" : "rgba(153,27,27,0.92)"; ctx.fillRect(bx-76, ly-11, 152, 15); ctx.fillStyle = weAttack ? "#6ee7b7" : "#fecaca"; ctx.fillText(lblTxt, bx, ly);
         }}
         if (showVuln) {{
           const defs = cur.players.filter(p => p.side === (weAttack ? "Opponent_XV" : "Our_XV"));

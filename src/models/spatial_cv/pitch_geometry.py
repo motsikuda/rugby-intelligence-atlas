@@ -70,5 +70,5 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
     b_band = green[b_top:max(b_top+2, int(y_f_avg)), int(w*0.15):int(w*0.85)]
     banner_h_norm = round(float(np.mean(b_band == 0)) * 0.14, 4) if b_band.size > 0 else 0.0
     banner_vis = bool((y_f_avg > h * 0.115) & (banner_h_norm > 0.045))
-    homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_vis": banner_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else 0.0)), 2)}
+    homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_px": round(banner_h_norm * h, 1), "banner_vis": banner_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else 0.0)), 2)}
     return gray, cam_x, 35.0, zone_tag, goal_side, homog_meta
