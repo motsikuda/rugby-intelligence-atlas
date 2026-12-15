@@ -12,6 +12,7 @@ from src.app.media_server import ensure_media_server
 from src.models.analytics.canonical_metric_registry import compute_window_metrics
 from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
 from src.models.analytics.spatial_control_and_audit import log_calibration_audit
+from src.models.contracts.intelligence_contract import build_intelligence_stream
 from src.models.wargaming_marl.decision_comparator import evaluate_penalty_options
 
 st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
@@ -137,6 +138,8 @@ with d3:
     st.dataframe(compute_window_metrics(win_tracks, t_us), width="stretch")
     aud_w = str(win_tracks["clock"].iloc[0]) if len(win_tracks) else "Default"
     st.caption(f"WP8 Audit Log Persisted: {log_calibration_audit(t_us, t_opp, aud_w, win_tracks)}")
+    with st.expander("WP1/WP3 Typed Intelligence Contract Stream (Sample JSON)"):
+        st.json(build_intelligence_stream(win_tracks, t_us, t_opp)[:3])
 with d1:
     st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")

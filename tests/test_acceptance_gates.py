@@ -54,3 +54,8 @@ def test_wp6_wp8_pitch_control_and_audit():
     assert pc["open_corridor_y"] <= 25.0 and pc["corridor_advantage_m"] > 0
     rec = log_calibration_audit("Zimbabwe", "Chile", "TestWindow", pd.DataFrame([{"time_sec":1.0,"calib_conf":0.85}]))
     assert rec["law_version_id"] == "world_rugby_2026_11" and rec["mean_calib_conf"] == 0.85
+
+def test_wp1_wp6_end_to_end_pipeline():
+    from src.models.contracts.intelligence_contract import build_intelligence_stream
+    stream = build_intelligence_stream(pd.DataFrame([{"clock":"48:00","time_sec":2880.0,"ball_x_rts":82.0,"ball_y_rts":30.0,"calib_conf":0.9,"evidence_state":"OBSERVED","state":"RED_ZONE_GOAL_LINE_STAND","possession":"ZIM","zone_tag":"OPP 22M / RED ZONE","xgv":1.95}]), "Zimbabwe", "Chile")
+    assert len(stream) == 1 and "uncertainty" in stream[0] and stream[0]["prediction"]["xgv"] == 1.95
