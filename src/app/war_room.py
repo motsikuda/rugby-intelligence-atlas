@@ -45,7 +45,7 @@ st.markdown("""
   </div>
 </div>
 """, unsafe_allow_html=True)
-st.info("WORKFLOW JOURNEY:  [1] Select Match & 10-Min Block  -"+GT+"  [2] Inspect Synchronized 2D Stadium & xGV Sparkline  -"+GT+"  [3] Simulate Penalty EP & 2026 Laws  -"+GT+"  [4] Export Executive Dossier")
+st.info("WORKFLOW JOURNEY:  [1] Select Match & 10-Min Block  ->  [2] Inspect Synchronized 2D Stadium & xGV Sparkline  ->  [3] Simulate Penalty EP & 2026 Laws  ->  [4] Export Executive Dossier")
 st.markdown("#### STAGE 1: MATCH CONTEXT & 10-MINUTE TACTICAL BLOCK SELECTOR")
 c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
 t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
