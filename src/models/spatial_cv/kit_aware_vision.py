@@ -112,7 +112,7 @@ class KitAwareVisionEngine:
             prev_gray, cam_x, cam_y, zone_tag, goal_side, homog_meta = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
             goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
             if goal_side != 0:
-                goal_side = -1 if (not prev_we_att and t_sec < 2580.0) or (prev_we_att and t_sec >= 2580.0) else 1
+                goal_side = 1 if stab.smooth_bx >= 50.0 else -1
                 cam_x = ema_bx = stab.smooth_bx = 91.0 if goal_side == 1 else 9.0
 
             direct_ball_xy, ball_airborne = None, False

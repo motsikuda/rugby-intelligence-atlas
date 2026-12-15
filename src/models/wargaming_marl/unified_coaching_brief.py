@@ -16,7 +16,7 @@ def compute_film_telemetry_deltas(tracks_df, events_df, u_row, o_row, ref_eval, 
     rec_tempo_shift = int(np.clip(base_tempo + (8 if has_video and high_tempo < 22.0 else 0), -30, 50))
     rec_pen_shift = -30 if ref_eval["jackal_window_sec"] <= 1.3 else -15
     sub_rows = events_df[events_df["state"] == "SUBSTITUTION_WINDOW"] if ("state" in events_df.columns and len(events_df) > 0) else pd.DataFrame()
-    sub_clocks = sub_rows["clock"].tolist() if len(sub_rows) > 0 else []
+    sub_clocks = list(dict.fromkeys(sub_rows["clock"].tolist()))[:3] if len(sub_rows) > 0 else []
     return {"has_video": has_video, "avg_spd": avg_spd, "high_tempo": high_tempo, "kick_share": kick_share, "obs_fatigue": obs_fatigue, "rec_kick_shift": rec_kick_shift, "rec_tempo_shift": rec_tempo_shift, "rec_pen_shift": rec_pen_shift, "sub_clocks": sub_clocks}
 
 def generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df):

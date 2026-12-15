@@ -126,6 +126,8 @@ with col_ucb:
     fig_ucb.update_layout(height=310, margin=dict(l=10, r=35, t=35, b=10), xaxis_title="Learned Win Probability (%)", yaxis_title="", showlegend=True)
     st.plotly_chart(fig_ucb, width="stretch")
 
+p_dist = st.slider("Penalty Distance to Try Line (m) — Multi-Action EP Comparator (WP5/WP7):", 10, 60, 28, key="w_pdist")
+st.dataframe(evaluate_penalty_options(p_dist, u_row, o_row, ref_eval), width="stretch")
 st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
 d1, d2, d3 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Canonical Metric Registry (WP1/WP2)"))
 with d3:
