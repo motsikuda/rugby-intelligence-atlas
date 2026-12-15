@@ -32,7 +32,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "cy": float(compute_pitch_control_field([(0,p[0],p[1],p[2],2.0) for p in players], float(r0.get("ball_x_rts", r0.get("ball_x", 50.0))), float(r0.get("ball_y_rts", r0.get("ball_y", 35.0))))["open_corridor_y"]), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "cy": float(compute_pitch_control_field([(0,p["team"],p["x"],p["y"],2.0) for p in players], float(r0.get("ball_x_rts", r0.get("ball_x", 50.0))), float(r0.get("ball_y_rts", r0.get("ball_y", 35.0))))["open_corridor_y"]), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
