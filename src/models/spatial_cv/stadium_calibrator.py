@@ -41,7 +41,7 @@ class StadiumEnvironmentCalibrator:
         cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
 
     def project_point(self, fx_norm: float, fy_norm: float, cam_x: float, zoom_span: float, homog_meta: dict):
-        # Build exact per-frame 4-point perspective homography from detected turf horizon & white line slope
+        # Build exact per-frame 4-point perspective homography from detected turf horizon and white line slope
         y_fl = float(homog_meta.get("y_fl", 0.34))
         y_fr = float(homog_meta.get("y_fr", 0.34))
         y_nr = float(homog_meta.get("y_near", 0.96))
@@ -51,7 +51,8 @@ class StadiumEnvironmentCalibrator:
         shift_bot = 0.5 * span_y * dx_dy
         # Far touchline is foreshortened horizontally (0.14..0.86) relative to near touchline (0.0..1.0)
         src_pts = np.float32([[0.14 + shift_top, y_fl], [0.86 + shift_top, y_fr], [0.00 + shift_bot, y_nr], [1.00 + shift_bot, y_nr]])
-        y0, y1 = (32.0, 66.0) if (zoom_span < 32.0 and y_nr > 0.95) else (-5.0, 66.0)
+        b_vis = bool(homog_meta.get("banner_vis", True)); b_h = float(homog_meta.get("banner_h", 0.08))
+        y0, y1 = (2.0, 42.0) if (zoom_span < 35.0 and b_vis and b_h >= 0.075 and y_nr < 0.92) else ((28.0, 67.0) if (zoom_span < 35.0 and not b_vis) else (-2.0, 66.5))
         dst_pts = np.float32([[0.0, y0], [1.0, y0], [0.0, y1], [1.0, y1]])
         H_mat = cv2.getPerspectiveTransform(src_pts, dst_pts)
         pt = np.array([[[float(np.clip(fx_norm, 0.0, 1.0)), float(np.clip(fy_norm, min(y_fl, y_fr) - 0.02, 0.99))]]], dtype=np.float32)

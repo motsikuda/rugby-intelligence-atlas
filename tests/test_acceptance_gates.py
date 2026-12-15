@@ -59,3 +59,15 @@ def test_wp1_wp6_end_to_end_pipeline():
     from src.models.contracts.intelligence_contract import build_intelligence_stream
     stream = build_intelligence_stream(pd.DataFrame([{"clock":"48:00","time_sec":2880.0,"ball_x_rts":82.0,"ball_y_rts":30.0,"calib_conf":0.9,"evidence_state":"OBSERVED","state":"RED_ZONE_GOAL_LINE_STAND","possession":"ZIM","zone_tag":"OPP 22M / RED ZONE","xgv":1.95}]), "Zimbabwe", "Chile")
     assert len(stream) == 1 and "uncertainty" in stream[0] and stream[0]["prediction"]["xgv"] == 1.95
+
+def test_banner_proximity_far_vs_near():
+    c = StadiumEnvironmentCalibrator()
+    _, y_far = c.project_point(0.5, 0.45, 50.0, 26.0, {"y_fl":0.28,"y_fr":0.28,"y_near":0.88,"banner_vis":True,"banner_h":0.10})
+    _, y_near = c.project_point(0.5, 0.65, 50.0, 26.0, {"y_fl":0.08,"y_fr":0.08,"y_near":0.98,"banner_vis":False,"banner_h":0.01})
+    assert y_far < 25.0 and y_near > 45.0
+
+def test_banner_proximity_far_vs_near():
+    c = StadiumEnvironmentCalibrator()
+    _, y_far = c.project_point(0.5, 0.45, 50.0, 26.0, {"y_fl":0.28,"y_fr":0.28,"y_near":0.88,"banner_vis":True,"banner_h":0.10})
+    _, y_near = c.project_point(0.5, 0.65, 50.0, 26.0, {"y_fl":0.08,"y_fr":0.08,"y_near":0.98,"banner_vis":False,"banner_h":0.01})
+    assert y_far < 25.0 and y_near > 45.0
