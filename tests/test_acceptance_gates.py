@@ -47,3 +47,10 @@ def test_wp5_wp7_decision_comparator():
     from src.models.wargaming_marl.decision_comparator import evaluate_penalty_options
     df = evaluate_penalty_options(22.0, pd.Series({"dna_lineout_win_pct":0.88,"dna_scrum_win_pct":0.91}), pd.Series({"dna_lineout_win_pct":0.76}), {"jackal_window_sec":1.6})
     assert len(df) == 4 and df["expected_pts_ep"].iloc[0] >= df["expected_pts_ep"].iloc[-1]
+
+def test_wp6_wp8_pitch_control_and_audit():
+    from src.models.analytics.spatial_control_and_audit import compute_pitch_control_field, log_calibration_audit
+    pc = compute_pitch_control_field([(1,"Our_XV",50.0,15.0,4.5),(2,"Opponent_XV",50.0,55.0,3.5)], 50.0, 35.0)
+    assert pc["open_corridor_y"] <= 25.0 and pc["corridor_advantage_m"] > 0
+    rec = log_calibration_audit("Zimbabwe", "Chile", "TestWindow", pd.DataFrame([{"time_sec":1.0,"calib_conf":0.85}]))
+    assert rec["law_version_id"] == "world_rugby_2026_11" and rec["mean_calib_conf"] == 0.85
