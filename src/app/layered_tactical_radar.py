@@ -102,7 +102,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
       const vid = document.getElementById("master-vid"), wrap = document.getElementById("pitch-wrap"), canvas = document.getElementById("stadium-canvas"), ctx = canvas.getContext("2d");
       const spk = document.getElementById("xgv-spark"), sctx = spk.getContext("2d");
       const txtSit = document.getElementById("txt-sit"), txtAct = document.getElementById("txt-act"), boxSit = document.getElementById("box-sit"), boxAct = document.getElementById("box-act");
-      let showRoles = true, showSP = true, showVuln = true, lastBriefT = -10, lastPoss = "", cachedActHtml = "";
+      let showRoles = true, showSP = true, showVuln = true, lastBriefT = -10, lastExecT = -20, lastPoss = "", cachedActHtml = "", cachedSitHtml = "";
 
       document.getElementById("tog-roles").onclick = (e) => {{ showRoles = !showRoles; e.target.style.background = showRoles ? "#f59e0b" : "#334155"; syncToVideo(); }};
       document.getElementById("tog-sp").onclick = (e) => {{ showSP = !showSP; e.target.style.background = showSP ? "#38bdf8" : "#334155"; syncToVideo(); }};
@@ -181,7 +181,12 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         const liveMargin = (baseMargin + (activeEv ? marginGain : marginGain * 0.4)).toFixed(1);
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
-        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - [${{cur.ev_st || "INFERRED"}} | Overload: ${{cur.ovl >= 0 ? "+"+cur.ovl : cur.ovl}} | xGV: ${{cur.xgv ?? 0}} | Ctrl: ${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%] - Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
+        if (Math.abs(curT - lastExecT) >= 8.0 || cur.poss !== lastPoss || !cachedSitHtml) {{
+          lastExecT = curT;
+          const styleCall = (cur.fat > 35 || cur.bx > 75) ? "SPRINGBOK TIGHT-AXIS ATTRITION (Forward Pods + Maul)" : "ALL BLACKS HIGH-TEMPO WIDE SWITCH (Cutout + 50:22)";
+          cachedSitHtml = `<strong>[EXEC STRATEGY | ${{cur.clock}}] ${{cur.poss}}</strong> — <span style="color:#38bdf8;font-weight:700;">${{styleCall}}</span><br><span style="color:#94a3b8;font-size:11px;">Zone: <b>${{cur.zone}}</b> | Control: <b>${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%</b> | xGV: <b>${{cur.xgv ?? 0}}</b> | Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
+        }}
+        txtSit.innerHTML = cachedSitHtml;
         if (Math.abs(curT - lastBriefT) >= 3.5 || cur.poss !== lastPoss || !cachedActHtml) {{
           lastBriefT = curT; lastPoss = cur.poss;
           if (weAttack) {{
