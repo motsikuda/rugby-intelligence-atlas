@@ -147,7 +147,13 @@ with d1:
     k2.metric("AI Optimized Margin",f"{brief['opt_margin']:+.1f} pts",f"{brief['margin_gain']:+.1f} pts")
     k3.metric("Finisher Sub Trigger",f"Min {brief['sub_minute']}")
     k4.metric("GNN Loophole Target",f"#{loophole['jersey_num']} {loophole['player_name'].split()[-1]}")
-    st.markdown(brief["brief_md"])
+    c_a, c_b, c_c = st.columns(3)
+    td = brief['telemetry_deltas']
+    c_a.info(f"**1. Film {A} Loophole**\n- Speed: `{td['avg_spd']:.2f} m/s` {P} Fatigue: `{td['obs_fatigue']:.1f}%`\n- Target: **#{loophole['jersey_num']} {loophole['player_name']}** (`{loophole['gap_m']:.1f}m` gap)")
+    c_b.warning(f"**2. Set-Piece {A} Discipline**\n- {t_opp} Lineout: `{o_row['dna_lineout_win_pct']*100:.1f}%`\n- {t_us} Pens/80: `{u_row['dna_penalties_conceded']:.1f}` (Jackal `{ref_eval['jackal_window_sec']}s`)")
+    c_c.success(f"**3. AI Shifts {A} Bench**\n- Kicks `{td['rec_kick_shift']:+d}%` {P} Tempo `{td['rec_tempo_shift']:+d}%`\n- Sub Rotation: `{td['sub_clocks'] or ['Min '+str(brief['sub_minute'])]}`")
+    with st.expander("Full Markdown Brief Preview"):
+        st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
 with d2:
     r1, r2 = st.columns(2)
