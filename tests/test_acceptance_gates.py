@@ -29,3 +29,9 @@ def test_canonical_metrics_and_law_rag():
     assert len(m) == 5 and not m["value"].isna().any()
     res = WorldRugbyLawRAG().query("hip-drop tackle law", top_k=1)
     assert res["law_version_id"].iloc[0] == "world_rugby_2026_11"
+
+def test_wp1_intelligence_contract():
+    from src.models.contracts.intelligence_contract import build_intelligence_stream
+    df = pd.DataFrame([{"clock":"40:00","time_sec":2400.0,"ball_x_rts":52.0,"ball_y_rts":34.0,"calib_conf":0.9,"evidence_state":"OBSERVED","banner_skew_deg":4.2,"state":"OPEN_PHASE_ATTACK","possession":"ZIM","zone_tag":"MIDFIELD","xgv":0.8}])
+    s = build_intelligence_stream(df, "Zimbabwe", "Chile")
+    assert len(s) == 1 and s[0]["observation"]["banner_clearance_m"] == 5.0 and s[0]["law_version_id"] == "world_rugby_2026_11"
