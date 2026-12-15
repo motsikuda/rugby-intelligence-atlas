@@ -43,7 +43,8 @@ class StadiumEnvironmentCalibrator:
         shift_bot = 0.5 * span_y * dx_dy
         # Far touchline is foreshortened horizontally (0.14..0.86) relative to near touchline (0.0..1.0)
         src_pts = np.float32([[0.14 + shift_top, y_fl], [0.86 + shift_top, y_fr], [0.00 + shift_bot, y_nr], [1.00 + shift_bot, y_nr]])
-        dst_pts = np.float32([[0.0, 4.0], [1.0, 4.0], [0.0, 66.0], [1.0, 66.0]])
+        y0, y1 = (38.0, 67.0) if (zoom_span < 34.0 and y_nr > 0.94) else (4.0, 66.0)
+        dst_pts = np.float32([[0.0, y0], [1.0, y0], [0.0, y1], [1.0, y1]])
         H_mat = cv2.getPerspectiveTransform(src_pts, dst_pts)
         pt = np.array([[[float(np.clip(fx_norm, 0.0, 1.0)), float(np.clip(fy_norm, min(y_fl, y_fr) - 0.02, 0.99))]]], dtype=np.float32)
         mapped = cv2.perspectiveTransform(pt, H_mat)[0][0]

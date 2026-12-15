@@ -60,7 +60,7 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 88.0, "RIGHT 22M / TRY ZONE", 1
     elif left_post:
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 12.0, "LEFT 22M / TRY ZONE", -1
-    elif goal_side == 0 and solid_cnt >= 1 and dashed_cnt >= 1:
+    elif goal_side == 0 and solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 22.0:
         cam_x, zone_tag = 0.82 * cam_x + 0.18 * 50.0, "HALFWAY_10M_ZONE"
     elif solid_cnt >= 1:
         zone_tag = "22M_SOLID_LINE"
