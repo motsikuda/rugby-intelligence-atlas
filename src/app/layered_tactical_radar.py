@@ -81,7 +81,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
             <div><div style="font-size:9.5px; color:#94a3b8; font-weight:700;">LIVE TRY PROB</div><div id="st-tp" style="font-size:15px; font-weight:800; color:#38bdf8;">15%</div></div>
           </div>
         </div>
-        <div id="pitch-wrap" style="width:100%;"><canvas id="stadium-canvas" style="width:100%; display:block; border-radius:8px; border:1px solid #334155; background:#14532d;"></canvas></div>
+        <div id="pitch-wrap" style="width:100%;"><canvas id="stadium-canvas" style="width:100%; display:block; border-radius:8px; border:1px solid #334155; background:#14532d;"></canvas><canvas id="xgv-spark" style="width:100%; height:44px; margin-top:6px; display:block; border-radius:6px; border:1px solid #1e293b; background:#091122;"></canvas></div>
       </div>
       <div style="margin-top:12px; display:grid; grid-template-columns: 1fr 1.18fr; gap:12px;">
         <div id="box-sit" style="background:#0f172a; border-left:4px solid #38bdf8; padding:10px 12px; border-radius:6px;">
@@ -139,7 +139,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.fill();
           ctx.strokeStyle = weAttack ? "#fbbf24" : "#38bdf8"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI*2); ctx.stroke();
           ctx.fillStyle = "#fde047"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF WALL: ${{cur.state.replace(/_/g," ")}}`, bx, Math.max(padY + 12, by - 22));
+          const lblTxt = weAttack ? `ATK: ${{cur.state.replace(/_/g," ")}}` : `DEF: ${{cur.state.replace(/_/g," ")}}`; const ly = Math.max(padY + 16, by - 30); ctx.fillStyle="rgba(7,13,29,0.82)"; ctx.fillRect(bx-68, ly-10, 136, 13); ctx.fillStyle="#fde047"; ctx.fillText(lblTxt, bx, ly);
         }}
         if (showVuln) {{
           const defs = cur.players.filter(p => p.side === (weAttack ? "Opponent_XV" : "Our_XV"));
@@ -167,7 +167,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         ctx.fillStyle = isCut ? "#fbbf24" : "#10b981"; ctx.font = "bold 10.5px sans-serif"; ctx.textAlign = "left";
         ctx.fillText(isCut ? `CLOCK ${{fr.clock}} | CLOSE-UP CUT (HOLDING SHAPE)` : `CLOCK ${{fr.clock}} | ${{cur.poss.toUpperCase()}} [${{cur.state}} | ${{cur.zone}}]`, padX + 6, padY - 7);
         document.getElementById("st-tkl").innerText = cur.tkl || 0; document.getElementById("st-lb").innerText = cur.lb || 0;
-        document.getElementById("st-fat").innerText = (cur.fat || 0) + "%"; document.getElementById("st-tp").innerText = (cur.tp || 15) + "%";
+        document.getElementById("st-fat").innerText = (cur.fat || 0) + "%"; document.getElementById("st-tp").innerText = (cur.tp || 15) + "%"; spk.width = spk.clientWidth || 480; spk.height = 44; sctx.clearRect(0,0,spk.width,44); if (frames.length > 1) {{ const maxT = Math.max(1, frames[frames.length-1].t); sctx.strokeStyle="#38bdf8"; sctx.lineWidth=1.8; sctx.beginPath(); frames.forEach((f,i)=>{{ const sx=(f.t/maxT)*spk.width, sy=38 - Math.min(32, Math.max(0, ((f.xgv||0)+1)*10)); i===0?sctx.moveTo(sx,sy):sctx.lineTo(sx,sy); }}); sctx.stroke(); const px=((fr.t||0)/maxT)*spk.width; sctx.strokeStyle="#fbbf24"; sctx.lineWidth=2; sctx.beginPath(); sctx.moveTo(px,2); sctx.lineTo(px,42); sctx.stroke(); sctx.fillStyle="#94a3b8"; sctx.font="bold 9px sans-serif"; sctx.fillText("LIVE xGV MOMENTUM TIMELINE (SYNCED PLAYHEAD)", 8, 11); }}
       }}
 
       function syncToVideo() {{

@@ -11,9 +11,9 @@ def compute_pitch_control_field(players_only: list, bx: float, by: float) -> dic
         us_t = min([np.hypot(p[2]-bx, p[3]-y)/max(2.5, p[4]+3.5) for p in players_only if p[1]=="Our_XV"] or [8.0])
         op_t = min([np.hypot(p[2]-bx, p[3]-y)/max(2.5, p[4]+3.5) for p in players_only if p[1]=="Opponent_XV"] or [8.0])
         adv = (op_t - us_t) * 5.5
-        if adv > 0: our_wins += 1
+        w = float(np.exp(-((y - by)/18.0)**2)); our_wins += w if adv > 0 else 0.0
         if adv > best_adv: best_adv, best_y = adv, float(y)
-    return {"our_control_pct": round(100.0 * our_wins / len(ys), 1), "open_corridor_y": round(best_y, 1), "corridor_advantage_m": round(best_adv, 1)}
+    return {"our_control_pct": round(100.0 * our_wins / max(1e-6, float(np.sum(np.exp(-((ys - by)/18.0)**2)))), 1), "open_corridor_y": round(best_y, 1), "corridor_advantage_m": round(best_adv, 1)}
 
 def log_calibration_audit(t_us: str, t_opp: str, win_lbl: str, tracks_df: pd.DataFrame) -> dict:
     f = tracks_df.drop_duplicates("time_sec") if len(tracks_df) > 0 else pd.DataFrame()

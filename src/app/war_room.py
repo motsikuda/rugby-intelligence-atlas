@@ -1,4 +1,4 @@
-﻿import sys, os
+import sys, os
 sys.path.append(os.path.abspath("."))
 import joblib, numpy as np, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 from src.laws_neuro_symbolic.law_rag_and_ref import WorldRugbyLawRAG, RefereeBiasSimulator
@@ -45,6 +45,7 @@ st.markdown("""
   </div>
 </div>
 """, unsafe_allow_html=True)
+st.info("WORKFLOW JOURNEY:  [1] Select Match & 10-Min Block  -"+GT+"  [2] Inspect Synchronized 2D Stadium & xGV Sparkline  -"+GT+"  [3] Simulate Penalty EP & 2026 Laws  -"+GT+"  [4] Export Executive Dossier")
 st.markdown("#### STAGE 1: MATCH CONTEXT & 10-MINUTE TACTICAL BLOCK SELECTOR")
 c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
 t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
@@ -141,6 +142,11 @@ with d3:
     with st.expander("WP1/WP3 Typed Intelligence Contract Stream (Sample JSON)"):
         st.json(build_intelligence_stream(win_tracks, t_us, t_opp)[:3])
 with d1:
+    k1,k2,k3,k4=st.columns(4)
+    k1.metric("Baseline Margin",f"{brief['base_margin']:+.1f} pts")
+    k2.metric("AI Optimized Margin",f"{brief['opt_margin']:+.1f} pts",f"{brief['margin_gain']:+.1f} pts")
+    k3.metric("Finisher Sub Trigger",f"Min {brief['sub_minute']}")
+    k4.metric("GNN Loophole Target",f"#{loophole['jersey_num']} {loophole['player_name'].split()[-1]}")
     st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
 with d2:
