@@ -102,7 +102,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
       const vid = document.getElementById("master-vid"), wrap = document.getElementById("pitch-wrap"), canvas = document.getElementById("stadium-canvas"), ctx = canvas.getContext("2d");
       const spk = document.getElementById("xgv-spark"), sctx = spk.getContext("2d");
       const txtSit = document.getElementById("txt-sit"), txtAct = document.getElementById("txt-act"), boxSit = document.getElementById("box-sit"), boxAct = document.getElementById("box-act");
-      let showRoles = true, showSP = true, showVuln = true, showGhost = true;
+      let showRoles = true, showSP = true, showVuln = true, lastBriefT = -10, lastPoss = "", cachedActHtml = "";
 
       document.getElementById("tog-roles").onclick = (e) => {{ showRoles = !showRoles; e.target.style.background = showRoles ? "#f59e0b" : "#334155"; syncToVideo(); }};
       document.getElementById("tog-sp").onclick = (e) => {{ showSP = !showSP; e.target.style.background = showSP ? "#38bdf8" : "#334155"; syncToVideo(); }};
@@ -182,15 +182,19 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
         txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - [${{cur.ev_st || "INFERRED"}} | Overload: ${{cur.ovl >= 0 ? "+"+cur.ovl : cur.ovl}} | xGV: ${{cur.xgv ?? 0}} | Ctrl: ${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%] - Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
-        if (weAttack) {{
+        if (Math.abs(curT - lastBriefT) >= 3.5 || cur.poss !== lastPoss || !cachedActHtml) {{
+          lastBriefT = curT; lastPoss = cur.poss;
+          if (weAttack) {{
           const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield"); const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
           boxAct.style.borderLeftColor = "#10b981";
-          const cyM = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const lane = cyM < 23 ? "Left Wing Corridor" : (cyM > 47 ? "Right Wing Corridor" : cur.tch); const fatCue = (cur.fat > 35) ? "Fatigue >35%: 1-out tight pods + 50:22 relief" : "Fresh pack: high-tempo switch into " + lane; const lawCue = zTag === "Red_Zone" ? "Law 16.8 (2026 Maul Wrong-Side)" : (zTag === "Midfield" ? "Law 18.8 (Nov 2026 50:22)" : "Law 15.17 (5s Use-It)"); const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25; txtAct.innerHTML = `<span style="color:#10b981;font-weight:700;">AI STRATEGY [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Tempo/Pack:</span> ${{fatCue}} | <span style="color:#38bdf8;">● Target:</span> <b>${{starRunner}}</b> via <b>${{lane}}</b> (${{lawCue}})`;
+          const cyM = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const lane = cyM < 23 ? "Left Wing Corridor" : (cyM > 47 ? "Right Wing Corridor" : cur.tch); const fatCue = (cur.fat > 35) ? "Fatigue >35%: 1-out tight pods + 50:22 relief" : "Fresh pack: high-tempo switch into " + lane; const lawCue = zTag === "Red_Zone" ? "Law 16.8 (2026 Maul Wrong-Side)" : (zTag === "Midfield" ? "Law 18.8 (Nov 2026 50:22)" : "Law 15.17 (5s Use-It)"); const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25; cachedActHtml = `<span style="color:#10b981;font-weight:700;">AI REASONER [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Tempo/Pack:</span> ${{fatCue}} | <span style="color:#38bdf8;">● Target:</span> <b>${{starRunner}}</b> via <b>${{lane}}</b> (${{lawCue}})`;
         }} else {{
           const dp = cur.def_plan || {{formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"}};
           boxAct.style.borderLeftColor = "#ef4444";
-          txtAct.innerHTML = `<span style="color:#fca5a5;font-weight:700;">DEFENSIVE COUNTER SET-PIECE (${{dp.formation}}):</span><br><span style="color:#fbbf24;">● ${{dp.fwd_cue}}</span><br><span style="color:#38bdf8;">● ${{dp.back_cue}}</span>`;
+          cachedActHtml = `<span style="color:#fca5a5;font-weight:700;">AI REASONER [DEFENSE - ${{dp.formation}}]:</span><br><span style="color:#fbbf24;">● ${{dp.fwd_cue}}</span><br><span style="color:#38bdf8;">● ${{dp.back_cue}}</span>`;
         }}
+        }}
+        txtAct.innerHTML = cachedActHtml;
         if (!vid.paused && !vid.ended) requestAnimationFrame(syncToVideo);
       }}
       vid.addEventListener("play", () => requestAnimationFrame(syncToVideo));
