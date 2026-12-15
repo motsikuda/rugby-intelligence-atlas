@@ -149,7 +149,7 @@ with d1:
     k4.metric("GNN Loophole Target",f"#{loophole['jersey_num']} {loophole['player_name'].split()[-1]}")
     c_a, c_b, c_c = st.columns(3)
     td = brief['telemetry_deltas']
-    c_a.info(f"**1. Film and Loophole**\n- Speed: `{td['avg_spd']:.2f} m/s` / Fatigue: `{td['obs_fatigue']:.1f}%`\n- Target: **#{loophole['jersey_num']} {loophole['player_name']}** (`{loophole['gap_m']:.1f}m` gap)")
+    c_a.info(f"**1. Film and Loophole**\n- Speed: `{td['avg_spd']:.2f} m/s` / Fatigue: `{td['obs_fatigue']:.1f}%`\n- Target: **#{loophole['jersey_num']} {loophole['player_name']}** (`{loophole['missed_tackles']:.1f}` missed tackles/80)")
     c_b.warning(f"**2. Set-Piece and Discipline**\n- {t_opp} Lineout: `{o_row['dna_lineout_win_pct']*100:.1f}%`\n- {t_us} Pens/80: `{u_row['dna_penalties_conceded']:.1f}` (Jackal `{ref_eval['jackal_window_sec']}s`)")
     c_c.success(f"**3. AI Shifts and Bench**\n- Kicks `{td['rec_kick_shift']:+d}%` / Tempo `{td['rec_tempo_shift']:+d}%`\n- Sub Rotation: `{td['sub_clocks'] or ['Min '+str(brief['sub_minute'])]}`")
     with st.expander("Full Markdown Brief Preview"):
