@@ -1,6 +1,6 @@
 import numpy as np
 
-def classify_rugby_formation(players_only: list, t_us: str, t_opp: str, ema_bx: float, ema_by: float, ball_dx: float, ball_airborne: bool, prev_we_attack: bool, half_our_dir: int = 1) -> tuple:
+def classify_rugby_formation(players_only: list, t_us: str, t_opp: str, ema_bx: float, ema_by: float, ball_dx: float, ball_airborne: bool, prev_we_attack: bool, half_our_dir: int = 1, topo_state: str = "") -> tuple:
     us_pts = [p for p in players_only if p[1] == "Our_XV"]
     opp_pts = [p for p in players_only if p[1] == "Opponent_XV"]
     xs, ys, spds = np.array([p[2] for p in players_only]), np.array([p[3] for p in players_only]), np.array([p[4] for p in players_only])
@@ -20,7 +20,7 @@ def classify_rugby_formation(players_only: list, t_us: str, t_opp: str, ema_bx: 
     tight_cnt = int(np.sum(np.hypot(xs - ema_bx, ys - ema_by) <= 7.5))
     if ball_airborne or (ball_dx > 10.5 and mean_spd > 4.2):
         state = "TERRITORIAL_KICK_CHASE"
-    elif len(p_us) >= 2 and len(p_opp) >= 2 and p_std_x < 5.8 and p_std_y > 6.5 and mean_spd < 3.0:
+    elif len(p_us) >= 2 and len(p_opp) >= 2 and mean_spd < 3.0 and (topo_state == "LINEOUT_CHAIN" or (p_std_x < 5.8 and p_std_y > 6.5)):
         state = "LINEOUT_CONTEST"
     elif len(p_us) >= 2 and len(p_opp) >= 2 and p_std_x < 5.0 and p_std_y < 5.8 and mean_spd < 1.9:
         state = "SCRUM_PLATFORM"

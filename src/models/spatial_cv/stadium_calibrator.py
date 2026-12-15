@@ -6,10 +6,14 @@ class StadiumEnvironmentCalibrator:
     def __init__(self):
         self.us_lab = None
         self.opp_lab = None
+        self.chalk_v_min = 182
+        self.chalk_s_max = 58
+        self.h_slope = 85.0
+        self.h_inter = 22.0
 
     def calibrate_from_video(self, cap, start_f: int, end_f: int, model, us_kit: dict, opp_kit: dict):
         sample_fs = np.linspace(start_f, max(start_f + 1, end_f - 1), 12).astype(int)
-        us_samples, opp_samples = [], []
+        us_samples, opp_samples, h_pts, chalk_vs = [], [], [], []
         for f_id in sample_fs:
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(f_id))
             ret, frame = cap.read()
@@ -28,6 +32,10 @@ class StadiumEnvironmentCalibrator:
                 o_sc = sum(float(np.count_nonzero(cv2.inRange(hsv, np.array(lo), np.array(hi)))) / px for lo, hi in opp_kit["hsv_ranges"])
                 if u_sc > 0.18 and u_sc > o_sc * 1.2: us_samples.append(lab_med)
                 elif o_sc > 0.18 and o_sc > u_sc * 1.2: opp_samples.append(lab_med)
+                if hb > (x2 - x1) and 28 < hb < 220:
+                    h_pts.append((y2 / max(1.0, frame.shape[0]), float(hb)))
+        if len(h_pts) >= 6:
+            self.h_slope, self.h_inter = map(float, np.polyfit([x[0] for x in h_pts], [x[1] for x in h_pts], 1))
         if us_samples: self.us_lab = np.median(us_samples, axis=0)
         if opp_samples: self.opp_lab = np.median(opp_samples, axis=0)
         cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)

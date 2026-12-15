@@ -14,12 +14,12 @@ class TacticalStateStabilizer:
         self._state_buf = []
         self._dir_buf = []
 
-    def step(self, raw_cam_x: float, raw_cam_y: float, raw_bx: float, raw_by: float, raw_state: str, raw_dir: int):
+    def step(self, raw_cam_x: float, raw_cam_y: float, raw_bx: float, raw_by: float, raw_state: str, raw_dir: int, calib_conf: float = 0.5):
         # 1. Smooth camera & ball coordinates (eliminates erratic teleporting)
         if raw_state != "CLOSEUP_CUT":
-            self.smooth_x = round(0.84 * self.smooth_x + 0.16 * float(raw_cam_x), 2)
+            self.smooth_x = round((1.0 - (0.06 + 0.24*calib_conf)) * self.smooth_x + (0.06 + 0.24*calib_conf) * float(raw_cam_x), 2)
             self.smooth_y = round(0.84 * self.smooth_y + 0.16 * float(raw_cam_y), 2)
-            self.smooth_bx = round(0.78 * self.smooth_bx + 0.22 * float(raw_bx), 2)
+            self.smooth_bx = round((1.0 - (0.08 + 0.30*calib_conf)) * self.smooth_bx + (0.08 + 0.30*calib_conf) * float(raw_bx), 2)
             self.smooth_by = round(0.78 * self.smooth_by + 0.22 * float(raw_by), 2)
 
             # 2. Temporal State Hysteresis (requires consensus before switching game phase)
@@ -36,11 +36,12 @@ class TacticalStateStabilizer:
             self.locked_dir = 1 if sum(self._dir_buf) >= 0 else -1
 
         # 3. Triangulate decisive Pitch Zone from stabilized X-coordinate
-        if self.smooth_bx >= 78.0:
+        prog_x = self.smooth_bx if self.locked_dir == 1 else (100.0 - self.smooth_bx)
+        if prog_x >= 78.0:
             zone = "OPP 22M / RED ZONE"
-        elif self.smooth_bx >= 50.0:
+        elif prog_x >= 50.0:
             zone = "OPP HALF (50m–22m)"
-        elif self.smooth_bx >= 22.0:
+        elif prog_x >= 22.0:
             zone = "OWN HALF (22m–50m)"
         else:
             zone = "OWN 22M EXIT ZONE"

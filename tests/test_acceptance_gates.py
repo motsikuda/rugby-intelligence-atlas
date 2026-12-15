@@ -1,0 +1,31 @@
+import pandas as pd
+from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
+from src.models.spatial_cv.state_stabilizer import TacticalStateStabilizer
+from src.models.spatial_cv.spatial_topology_engine import analyze_pack_topology, rts_smooth_trajectory, compute_xgv_state
+from src.models.analytics.canonical_metric_registry import compute_window_metrics
+from src.laws_neuro_symbolic.law_rag_and_ref import WorldRugbyLawRAG
+
+def test_stadium_calibrator_homography():
+    c = StadiumEnvironmentCalibrator()
+    x, y = c.project_point(0.5, 0.85, 22.0, 26.0, {"y_fl":0.25,"y_fr":0.30,"y_near":0.98,"dx_dy":0.0})
+    assert 15.0 <= x <= 29.0 and y >= 55.0
+
+def test_half_aware_stabilizer():
+    s = TacticalStateStabilizer()
+    _, _, bx, _, _, _, z = s.step(10.0, 35.0, 10.0, 35.0, "OPEN_PHASE_ATTACK", -1, 0.95)
+    assert z in ("OPP 22M / RED ZONE", "OPP HALF (50m–22m)")
+
+def test_topology_and_rts_smoother():
+    pts = [(1,"Our_XV",20.0,62.0,1.2),(2,"Our_XV",20.5,58.0,1.1),(3,"Opponent_XV",22.0,62.0,1.0),(4,"Opponent_XV",22.3,58.0,1.1)]
+    t = analyze_pack_topology(pts, 21.0, 60.0)
+    assert t["topo_state"] == "LINEOUT_CHAIN"
+    df = pd.DataFrame([{"time_sec":1.0,"ball_x":50.0,"ball_y":35.0,"calib_conf":0.9},{"time_sec":2.0,"ball_x":58.0,"ball_y":35.0,"calib_conf":0.35}])
+    out = rts_smooth_trajectory(df)
+    assert "ball_x_rts" in out.columns and out["evidence_state"].iloc[0] == "OBSERVED"
+
+def test_canonical_metrics_and_law_rag():
+    df = pd.DataFrame([{"time_sec":1.0,"attack_dir":1,"ball_x":60.0,"ball_x_rts":60.0,"stretch_idx":12.0,"xgv":1.1,"evidence_state":"OBSERVED"}])
+    m = compute_window_metrics(df, "Zimbabwe")
+    assert len(m) == 5 and not m["value"].isna().any()
+    res = WorldRugbyLawRAG().query("hip-drop tackle law", top_k=1)
+    assert res["law_version_id"].iloc[0] == "world_rugby_2026_11"

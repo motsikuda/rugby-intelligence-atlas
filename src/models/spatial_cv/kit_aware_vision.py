@@ -123,13 +123,15 @@ class KitAwareVisionEngine:
                 ball_airborne = by_px < (med_head_y - 10.0); goalpost_vis = (zone_tag == 'TRY_ZONE_RIGHT')
                 direct_ball_xy = (float(np.clip(cam_x + (bx_px - w / 2.0) / (px_per_m * 1.15), 1.0, 99.0)), float(np.clip(cam_y + (by_px - h / 2.0) / (px_per_m * 0.85), 2.0, 68.0)))
 
-            zoom_span = float(np.clip(48.0 * (65.0 / max(med_h, 42.0)), 24.0, 52.0))
+            exp_h = max(42.0, self.cal.h_slope * 0.62 + self.cal.h_inter)
+            zoom_span = float(np.clip(48.0 * (exp_h / max(med_h, 42.0)), 24.0, 52.0))
             frame_entities = []
             for idx_d in range(len(person_dets)):
                 box = person_dets.xyxy[idx_d]
                 tid = int(person_dets.tracker_id[idx_d]) if person_dets.tracker_id is not None else idx_d
                 fx, fy = float((box[0] + box[2]) / 2.0), float(box[3])
-                zoom_span = float(np.clip(48.0 * (65.0 / max(med_h, 42.0)), 24.0, 52.0))
+                exp_h = max(42.0, self.cal.h_slope * 0.62 + self.cal.h_inter)
+                zoom_span = float(np.clip(48.0 * (exp_h / max(med_h, 42.0)), 24.0, 52.0))
                 xm, ym = self.cal.project_point(fx / max(w, 1), fy / max(h, 1), cam_x, zoom_span, homog_meta)
                 foot_roi = frame[max(0, int(box[3])-14):min(h, int(box[3])+10), max(0, int(box[0])-8):min(w, int(box[2])+8)]
                 is_dive_box = ((box[2]-box[0])/max(1.0,box[3]-box[1])) >= 1.25
@@ -155,6 +157,8 @@ class KitAwareVisionEngine:
                 raw_by = direct_ball_xy[1] if direct_ball_xy else float(np.average(ys, weights=1.0 + spds))
                 ema_bx, ema_by = 0.65 * ema_bx + 0.35 * raw_bx, 0.65 * ema_by + 0.35 * raw_by
                 ball_dx = abs(ema_bx - prev_bx)
+                topo = analyze_pack_topology(players_only, ema_bx, ema_by)
+                topo = analyze_pack_topology(players_only, ema_bx, ema_by)
                 phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, 1 if t_sec < 2580.0 else -1)
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:
@@ -188,7 +192,7 @@ class KitAwareVisionEngine:
                     exp_bank.record_observation(phase_state, rec["resolved_zone"], rec["tactic"], max(1.5, max_gap if max_gap > 0 else 5.5), gained)
                     prev_bx = ema_bx
 
-            cam_x, cam_y, ema_bx, ema_by, stab_state, stab_dir, stab_zone = stab.step(cam_x, cam_y, ema_bx, ema_by, phase_state, attack_dir)
+            cam_x, cam_y, ema_bx, ema_by, stab_state, stab_dir, stab_zone = stab.step(cam_x, cam_y, ema_bx, ema_by, phase_state, attack_dir, homog_meta.get("calib_conf", 0.5))
             if phase_state != 'CLOSEUP_CUT': phase_state, attack_dir, zone_tag = stab_state, stab_dir, stab_zone
             topo = analyze_pack_topology(players_only, ema_bx, ema_by)
             xgv = compute_xgv_state(ema_bx, attack_dir, topo["local_overload"], phase_state)
