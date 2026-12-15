@@ -11,6 +11,7 @@ from src.app.layered_tactical_radar import render_unified_tactical_stage, render
 from src.app.media_server import ensure_media_server
 from src.models.analytics.canonical_metric_registry import compute_window_metrics
 from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
+from src.models.wargaming_marl.decision_comparator import evaluate_penalty_options
 
 st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
 ensure_media_server(8502)

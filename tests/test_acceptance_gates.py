@@ -42,3 +42,8 @@ def test_wp4_opponent_archetype():
     ev = pd.DataFrame([{"gap_m":6.4}])
     res = infer_opponent_archetype(df, ev, pd.Series({"dna_lineout_win_pct":0.76,"dna_kicks_from_hand":28}), "Chile")
     assert res["opponent"] == "Chile" and "primary_archetype" in res
+
+def test_wp5_wp7_decision_comparator():
+    from src.models.wargaming_marl.decision_comparator import evaluate_penalty_options
+    df = evaluate_penalty_options(22.0, pd.Series({"dna_lineout_win_pct":0.88,"dna_scrum_win_pct":0.91}), pd.Series({"dna_lineout_win_pct":0.76}), {"jackal_window_sec":1.6})
+    assert len(df) == 4 and df["expected_pts_ep"].iloc[0] >= df["expected_pts_ep"].iloc[-1]
