@@ -35,3 +35,10 @@ def test_wp1_intelligence_contract():
     df = pd.DataFrame([{"clock":"40:00","time_sec":2400.0,"ball_x_rts":52.0,"ball_y_rts":34.0,"calib_conf":0.9,"evidence_state":"OBSERVED","banner_skew_deg":4.2,"state":"OPEN_PHASE_ATTACK","possession":"ZIM","zone_tag":"MIDFIELD","xgv":0.8}])
     s = build_intelligence_stream(df, "Zimbabwe", "Chile")
     assert len(s) == 1 and s[0]["observation"]["banner_clearance_m"] == 5.0 and s[0]["law_version_id"] == "world_rugby_2026_11"
+
+def test_wp4_opponent_archetype():
+    from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
+    df = pd.DataFrame([{"time_sec":1.0,"state":"TERRITORIAL_KICK_CHASE"}])
+    ev = pd.DataFrame([{"gap_m":6.4}])
+    res = infer_opponent_archetype(df, ev, pd.Series({"dna_lineout_win_pct":0.76,"dna_kicks_from_hand":28}), "Chile")
+    assert res["opponent"] == "Chile" and "primary_archetype" in res

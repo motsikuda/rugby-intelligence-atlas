@@ -10,6 +10,7 @@ from src.models.wargaming_marl.unified_coaching_brief import generate_layered_in
 from src.app.layered_tactical_radar import render_unified_tactical_stage, render_unified_js
 from src.app.media_server import ensure_media_server
 from src.models.analytics.canonical_metric_registry import compute_window_metrics
+from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
 
 st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
 ensure_media_server(8502)
@@ -127,6 +128,8 @@ with col_ucb:
 st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
 d1, d2, d3 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Canonical Metric Registry (WP1/WP2)"))
 with d3:
+    arch = infer_opponent_archetype(win_tracks, win_events, o_row, t_opp)
+    st.info(f"WP4 Opponent Archetype: {arch['primary_archetype']} | Vulnerability: {arch['structural_vulnerability']}")
     st.dataframe(compute_window_metrics(win_tracks, t_us), width="stretch")
 with d1:
     st.markdown(brief["brief_md"])
