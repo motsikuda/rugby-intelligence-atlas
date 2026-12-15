@@ -158,7 +158,6 @@ class KitAwareVisionEngine:
                 ema_bx, ema_by = 0.65 * ema_bx + 0.35 * raw_bx, 0.65 * ema_by + 0.35 * raw_by
                 ball_dx = abs(ema_bx - prev_bx)
                 topo = analyze_pack_topology(players_only, ema_bx, ema_by)
-                topo = analyze_pack_topology(players_only, ema_bx, ema_by)
                 phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, -1 if t_sec < 2580.0 else 1)
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:

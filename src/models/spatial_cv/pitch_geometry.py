@@ -27,7 +27,7 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
 
     # 2. Optical-Flow Camera Pan Odometry
     gray = cv2.cvtColor(cv2.resize(frame_bgr, (320, 180)), cv2.COLOR_BGR2GRAY)
-    if prev_gray is not None:
+    if prev_gray is not None and float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32)))) < 34.0:
         flow = cv2.calcOpticalFlowFarneback(prev_gray, gray, None, 0.5, 2, 15, 2, 5, 1.2, 0)
         pan_dx_m = (-float(np.median(flow[..., 0])) * (w / 320.0)) / max(10.0, px_per_m)
         cam_x = float(np.clip(cam_x + pan_dx_m * 0.85, 6.0, 94.0))
@@ -78,9 +78,11 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 12.0, "LEFT 22M / TRY ZONE", -1
     elif tramline_vis:
         zone_tag = "LINEOUT_5M_15M_ZONE"
-    elif solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 22.0:
+    elif solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 44.0:
         cam_x, zone_tag = 0.82 * cam_x + 0.18 * 50.0, "HALFWAY_10M_ZONE"
     elif solid_cnt >= 1:
         zone_tag = "22M_SOLID_LINE"
+    else:
+        cam_x = 0.96 * cam_x + 0.04 * 50.0
     homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_px": round(b_px, 1), "banner_vis": banner_vis, "tramline_vis": tramline_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else (0.20 if tramline_vis else 0.0))), 2)}
     return gray, cam_x, 35.0, zone_tag, goal_side, homog_meta
