@@ -50,9 +50,9 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
     line_dx_dy = float(np.clip(np.median(dx_per_dy), -0.85, 0.85)) if dx_per_dy else 0.0
 
     # 4. Asymmetric Goalpost H-Pole Scan & Zone Anchoring
-    upper_w = white[:int(h * 0.48), :]
-    left_post = bool(np.max(np.sum(upper_w[:, :int(w * 0.36)] > 0, axis=0)) > h * 0.24)
-    right_post = bool(np.max(np.sum(upper_w[:, int(w * 0.64):] > 0, axis=0)) > h * 0.24)
+    upper_w = white[:int(h * 0.44), :]
+    left_post = bool(np.max(np.sum(upper_w[:, :int(w * 0.46)] > 0, axis=0)) > h * 0.15)
+    right_post = bool(np.max(np.sum(upper_w[:, int(w * 0.54):] > 0, axis=0)) > h * 0.15)
     left_green = float(np.mean(green[int(h*0.35):, :int(w * 0.12)] > 0))
     right_green = float(np.mean(green[int(h*0.35):, int(w * 0.88):] > 0))
     zone_tag, goal_side = "MIDFIELD", 0
