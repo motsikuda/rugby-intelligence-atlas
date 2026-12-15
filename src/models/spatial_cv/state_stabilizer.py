@@ -31,7 +31,7 @@ class TacticalStateStabilizer:
                 self.locked_state = top_st
 
             self._dir_buf.append(int(raw_dir))
-            if len(self._dir_buf) > 7:
+            if len(self._dir_buf) > 15:
                 self._dir_buf.pop(0)
             self.locked_dir = 1 if sum(self._dir_buf) >= 0 else -1
 
