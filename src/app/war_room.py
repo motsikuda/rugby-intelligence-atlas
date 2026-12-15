@@ -135,7 +135,7 @@ with d3:
     arch = infer_opponent_archetype(win_tracks, win_events, o_row, t_opp)
     st.info(f"WP4 Opponent Archetype: {arch['primary_archetype']} | Vulnerability: {arch['structural_vulnerability']}")
     st.dataframe(compute_window_metrics(win_tracks, t_us), width="stretch")
-    st.caption(f"WP8 Audit Log Persisted: {log_calibration_audit(t_us, t_opp, sel_win, win_tracks)}")
+    st.caption(f"WP8 Audit Log Persisted: {log_calibration_audit(t_us, t_opp, w_lbl, win_tracks)}")
 with d1:
     st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
