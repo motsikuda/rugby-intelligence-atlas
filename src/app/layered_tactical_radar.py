@@ -1,5 +1,6 @@
 ﻿import json
-from src.models.analytics.spatial_control_and_audit import compute_pitch_control_field, os, time
+import os, time
+from src.models.analytics.spatial_control_and_audit import compute_pitch_control_field
 import pandas as pd
 import streamlit.components.v1 as components
 from src.models.spatial_cv.team_kit_and_memory import get_team_kit, TacticalExperienceBank
