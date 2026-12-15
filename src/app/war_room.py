@@ -86,7 +86,9 @@ sel_blk = b2.selectbox("10-Minute Match Quarter / Tactical Window:", list(blocks
 s_min, e_min = blocks_10m[sel_blk]
 b3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
 if b3.button("Analyze & Sync 10-Min Block", width="stretch", key="btn_blk"):
-    pbar = st.progress(0.0, text=f"Running Kit-Aware CV & Bayesian Field Triangulation on {sel_blk}...")
+    with st.status(f"Processing {sel_blk} — Reviewing Pre-Match Executive Intelligence...", expanded=True):
+        st.info(f"**PRE-MATCH BRIEFING ({t_us} vs {t_opp}):** Baseline `{brief['base_margin']:+.1f} pts` -> Target **`#{loophole['jersey_num']} {loophole['player_name']}`** (`{loophole['channel']}`) | Opp Lineout `{o_row['dna_lineout_win_pct']*100:.1f}%`")
+        pbar = st.progress(0.0, text=f"Running Kit-Aware CV & Bayesian Field Triangulation on {sel_blk}...")
     vis_eng.analyze_match_window(local_p, t_us, t_opp, us_kit_ov, opp_kit_ov, float(o_row["dna_lineout_win_pct"]), float(u_row["dna_passes"]), star_b, sample_fps=4.0, start_sec=s_min * 60.0, end_sec=e_min * 60.0, render_preview=True, progress_cb=lambda pct, msg: pbar.progress(pct, text=msg))
     st.rerun()
 
@@ -132,7 +134,13 @@ with col_ucb:
 p_dist = st.slider("Penalty Distance to Try Line (m) — Multi-Action EP Comparator (WP5/WP7):", 10, 60, 28, key="w_pdist")
 st.dataframe(evaluate_penalty_options(p_dist, u_row, o_row, ref_eval), width="stretch")
 st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
-d1, d2, d3 = st.tabs(("Executive Tactical Dossier (Reality vs. Assumptions)", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Canonical Metric Registry (WP1/WP2)"))
+d1, d2, d3, d4 = st.tabs(("Executive Tactical Dossier", "Telemetry and xGV Analytics", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Metric Registry and Audit (WP1-WP8)"))
+with d4:
+    f_ch = win_tracks.drop_duplicates("time_sec") if len(win_tracks) > 0 else pd.DataFrame()
+    if len(f_ch) > 1:
+        st.plotly_chart(px.line(f_ch, x="clock", y=["ball_x_rts","fatigue"], title="Live Territory (m) and Monotonic Pack Fatigue (%) Timeline"), width="stretch")
+    else:
+        st.info("Run Analyze and Sync on a 10-minute block to populate temporal progression charts.")
 with d3:
     arch = infer_opponent_archetype(win_tracks, win_events, o_row, t_opp)
     st.info(f"WP4 Opponent Archetype: {arch['primary_archetype']} | Vulnerability: {arch['structural_vulnerability']}")
