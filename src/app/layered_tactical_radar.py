@@ -100,6 +100,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
       const usHex = {json.dumps(us_kit['hex'])}, oppHex = {json.dumps(opp_kit['hex'])}, tUs = {json.dumps(t_us)}, starRunner = {json.dumps(star_runner)};
       const baseMargin = {float(base_margin)}, marginGain = {float(margin_gain)}, refSec = {float(ref_jackal_sec)};
       const vid = document.getElementById("master-vid"), wrap = document.getElementById("pitch-wrap"), canvas = document.getElementById("stadium-canvas"), ctx = canvas.getContext("2d");
+      const spk = document.getElementById("xgv-spark"), sctx = spk.getContext("2d");
       const txtSit = document.getElementById("txt-sit"), txtAct = document.getElementById("txt-act"), boxSit = document.getElementById("box-sit"), boxAct = document.getElementById("box-act");
       let showRoles = true, showSP = true, showVuln = true, showGhost = true;
 

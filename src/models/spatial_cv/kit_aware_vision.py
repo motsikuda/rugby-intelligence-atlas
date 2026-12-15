@@ -1,4 +1,4 @@
-﻿import os, subprocess
+import os, subprocess
 import cv2
 import imageio_ffmpeg
 import numpy as np
@@ -112,7 +112,7 @@ class KitAwareVisionEngine:
             prev_gray, cam_x, cam_y, zone_tag, goal_side, homog_meta = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
             goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
             if goal_side != 0:
-                goal_side = 1 if stab.smooth_bx >= 50.0 else -1
+                pass
                 cam_x = ema_bx = stab.smooth_bx = 91.0 if goal_side == 1 else 9.0
 
             direct_ball_xy, ball_airborne = None, False
@@ -159,7 +159,7 @@ class KitAwareVisionEngine:
                 ball_dx = abs(ema_bx - prev_bx)
                 topo = analyze_pack_topology(players_only, ema_bx, ema_by)
                 topo = analyze_pack_topology(players_only, ema_bx, ema_by)
-                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, 1 if t_sec < 2580.0 else -1)
+                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, -1 if t_sec < 2580.0 else 1)
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:
                     ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)
