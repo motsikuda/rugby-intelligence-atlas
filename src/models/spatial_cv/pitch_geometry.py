@@ -49,26 +49,38 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
                 elif 0.20 <= fill < 0.60: dashed_cnt += 1
     line_dx_dy = float(np.clip(np.median(dx_per_dy), -0.85, 0.85)) if dx_per_dy else 0.0
 
-    # 4. Asymmetric Goalpost H-Pole Scan & Zone Anchoring
-    upper_w = white[:int(h * 0.44), :]
-    left_post = bool(np.max(np.sum(upper_w[:, :int(w * 0.46)] > 0, axis=0)) > h * 0.15)
-    right_post = bool(np.max(np.sum(upper_w[:, int(w * 0.54):] > 0, axis=0)) > h * 0.15)
-    left_green = float(np.mean(green[int(h*0.35):, :int(w * 0.12)] > 0))
-    right_green = float(np.mean(green[int(h*0.35):, int(w * 0.88):] > 0))
+    y_f_avg = 0.5 * (y_far_left + y_far_right)
+    g_full = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+    dy_e = np.abs(cv2.Sobel(g_full, cv2.CV_32F, 0, 1, ksize=3))
+    b_top_lim = max(0, int(y_f_avg - 0.22 * h))
+    b_bot_lim = max(b_top_lim + 6, int(y_f_avg) - 2)
+    if y_f_avg > h * 0.11 and b_bot_lim - b_top_lim >= 8:
+        prof = np.mean(dy_e[b_top_lim:b_bot_lim, int(w*0.15):int(w*0.85)], axis=1)
+        hits = np.where(prof[:-6] > np.mean(prof)*1.25)[0]; best_r = int(hits[0]) if len(hits) > 0 else (int(np.argmax(prof[:-6])) if len(prof) > 6 else 0)
+        b_px = float(max(0, (b_bot_lim - (b_top_lim + best_r))))
+    else:
+        b_px = 0.0
+    banner_h_norm = round(b_px / float(h), 4)
+    banner_vis = bool((y_f_avg > h * 0.115) and (b_px >= 10.0))
+    turf_band = green[max(0, int(y_f_avg)-4):min(h, int(y_f_avg)+16), :]
+    turf_cols = np.any(turf_band > 0, axis=0)
+    post_w = white[max(0, int(y_f_avg - 0.34*h)):min(h, int(y_f_avg)+8), :]
+    col_h = np.sum(post_w > 0, axis=0) * turf_cols
+    left_post = bool(np.max(col_h[:int(w * 0.45)]) > h * 0.14)
+    right_post = bool(np.max(col_h[int(w * 0.55):]) > h * 0.14)
+    tram_band = turf_lines[min(h-2, int(y_f_avg)+4):min(h, int(y_f_avg + 0.28*h)), int(w*0.12):int(w*0.88)]
+    tram_rows = np.mean(tram_band > 0, axis=1) if tram_band.size > 0 else np.array([])
+    tramline_vis = bool(np.sum((tram_rows > 0.05) & (tram_rows < 0.42)) >= 2)
     zone_tag, goal_side = "MIDFIELD", 0
     if right_post:
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 88.0, "RIGHT 22M / TRY ZONE", 1
     elif left_post:
         cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 12.0, "LEFT 22M / TRY ZONE", -1
-    elif goal_side == 0 and solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 22.0:
+    elif tramline_vis:
+        zone_tag = "LINEOUT_5M_15M_ZONE"
+    elif solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 22.0:
         cam_x, zone_tag = 0.82 * cam_x + 0.18 * 50.0, "HALFWAY_10M_ZONE"
     elif solid_cnt >= 1:
         zone_tag = "22M_SOLID_LINE"
-
-    y_f_avg = 0.5 * (y_far_left + y_far_right)
-    b_top = max(0, int(y_f_avg - 0.14 * h))
-    b_band = green[b_top:max(b_top+2, int(y_f_avg)), int(w*0.15):int(w*0.85)]
-    banner_h_norm = round(float(np.mean(b_band == 0)) * 0.14, 4) if b_band.size > 0 else 0.0
-    banner_vis = bool((y_f_avg > h * 0.115) & (banner_h_norm > 0.045))
-    homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_px": round(banner_h_norm * h, 1), "banner_vis": banner_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else 0.0)), 2)}
+    homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_px": round(b_px, 1), "banner_vis": banner_vis, "tramline_vis": tramline_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else (0.20 if tramline_vis else 0.0))), 2)}
     return gray, cam_x, 35.0, zone_tag, goal_side, homog_meta
