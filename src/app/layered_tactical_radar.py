@@ -1,6 +1,7 @@
-﻿import json
+import json
 import os, time
 from src.models.analytics.spatial_control_and_audit import compute_pitch_control_field
+from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
 import pandas as pd
 import streamlit.components.v1 as components
 from src.models.spatial_cv.team_kit_and_memory import get_team_kit, TacticalExperienceBank
@@ -16,6 +17,7 @@ def render_unified_tactical_stage(
     us_kit, opp_kit = get_team_kit(t_us, us_kit_override), get_team_kit(t_opp, opp_kit_override)
     exp_df = TacticalExperienceBank().df.to_dict(orient="records")
     sp_eng = SetPieceAndKickingEngine()
+    arch_info = infer_opponent_archetype(win_tracks, win_events, pd.Series({"dna_lineout_win_pct": opp_lineout_pct}), t_opp)
 
     frames_payload = []
     base_t = float(win_tracks['clip_start_sec'].iloc[0]) if ('clip_start_sec' in win_tracks.columns and len(win_tracks) > 0) else float(start_sec)
@@ -32,7 +34,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "cy": float(compute_pitch_control_field([(0,p.get("tm","Our_XV"),p["x"],p["y"],2.0) for p in players], float(r0.get("ball_x_rts", r0.get("ball_x", 50.0))), float(r0.get("ball_y_rts", r0.get("ball_y", 35.0))))["open_corridor_y"]), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "pc": compute_pitch_control_field([(0,p["side"],p["x"],p["y"],p.get("spd",2.0)) for p in players], bx, by), "atk_plan": sp_eng.design_set_piece_play(st_name, "Maul" if "MAUL" in st_name or "LINEOUT" in st_name else "Backline", opp_lineout_pct*100.0), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
@@ -160,7 +162,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
           ctx.fillStyle = "#fff"; ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center"; ctx.fillText(p.id, px, py + 2.8);
         }});
-        if ((cur.conf||0.5) < 0.5) {{ ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle="#fbbf24"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI*2); ctx.stroke(); ctx.restore(); }} if (showGhost) {{ [-14,-5,5,14].forEach(dy => {{ const gx=Math.max(padX+8,Math.min(W-padX-8,bx+(weAttack?1:-1)*pw*0.07)); const gy=Math.max(padY+8,Math.min(H-padY-8,by+dy*2.2)); ctx.save(); ctx.setLineDash([2,2]); ctx.strokeStyle="rgba(56,189,248,0.65)"; ctx.beginPath(); ctx.arc(gx,gy,6,0,Math.PI*2); ctx.stroke(); ctx.restore(); }}); }} ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI*2); ctx.fillStyle = "#fde047"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.8; ctx.stroke();
+        if ((cur.conf||0.5) < 0.5) {{ ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle="#fbbf24"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI*2); ctx.stroke(); ctx.restore(); }} ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI*2); ctx.fillStyle = "#fde047"; ctx.fill(); ctx.strokeStyle = "#000"; ctx.lineWidth = 1.8; ctx.stroke();
         ctx.fillStyle = "rgba(7,13,29,0.88)"; ctx.fillRect(padX, 2, pw, padY - 4);
         ctx.fillStyle = isCut ? "#fbbf24" : "#10b981"; ctx.font = "bold 10.5px sans-serif"; ctx.textAlign = "left";
         ctx.fillText(isCut ? `CLOCK ${{fr.clock}} | CLOSE-UP CUT (HOLDING SHAPE)` : `CLOCK ${{fr.clock}} | ${{cur.poss.toUpperCase()}} [${{cur.state}} | ${{cur.zone}}]`, padX + 6, padY - 7);
@@ -178,11 +180,11 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         const liveMargin = (baseMargin + (activeEv ? marginGain : marginGain * 0.4)).toFixed(1);
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
-        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - [${{cur.ev_st || "INFERRED"}} | Overload: ${{cur.ovl >= 0 ? "+"+cur.ovl : cur.ovl}} | xGV: ${{cur.xgv ?? 0}}] - Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
+        txtSit.innerHTML = `<strong>[${{cur.clock}}] ${{cur.poss}}</strong> — <b>${{cur.state}}</b> in <b>${{cur.zone}}</b><br><span style="color:#94a3b8;font-size:11px;">${{cur.law || ""}} - [${{cur.ev_st || "INFERRED"}} | Overload: ${{cur.ovl >= 0 ? "+"+cur.ovl : cur.ovl}} | xGV: ${{cur.xgv ?? 0}} | Ctrl: ${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%] - Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
         if (weAttack) {{
           const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield"); const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
           boxAct.style.borderLeftColor = "#10b981";
-          txtAct.innerHTML = `<span style="color:#10b981;font-weight:700;">ATTACKING PLAY (${{learned.tactic}} — ${{(learned.success_rate*100).toFixed(0)}}% UCB1):</span><br><span style="color:#fbbf24;">● Forwards:</span> Secure <1.2s ruck / set pod | <span style="color:#38bdf8;">● Backs:</span> Route to <b>${{starRunner}}</b> (${{cur.tch}})`;
+          const cyM = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const lane = cyM < 23 ? "Left Wing Corridor" : (cyM > 47 ? "Right Wing Corridor" : cur.tch); const fatCue = (cur.fat > 35) ? "Fatigue >35%: 1-out tight pods + 50:22 relief" : "Fresh pack: high-tempo switch into " + lane; const lawCue = zTag === "Red_Zone" ? "Law 16.8 (2026 Maul Wrong-Side)" : (zTag === "Midfield" ? "Law 18.8 (Nov 2026 50:22)" : "Law 15.17 (5s Use-It)"); const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25; txtAct.innerHTML = `<span style="color:#10b981;font-weight:700;">AI STRATEGY [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Tempo/Pack:</span> ${{fatCue}} | <span style="color:#38bdf8;">● Target:</span> <b>${{starRunner}}</b> via <b>${{lane}}</b> (${{lawCue}})`;
         }} else {{
           const dp = cur.def_plan || {{formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"}};
           boxAct.style.borderLeftColor = "#ef4444";
