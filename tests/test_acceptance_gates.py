@@ -71,3 +71,8 @@ def test_banner_proximity_far_vs_near():
     _, y_far = c.project_point(0.5, 0.45, 50.0, 26.0, {"y_fl":0.28,"y_fr":0.28,"y_near":0.88,"banner_vis":True,"banner_h":0.10})
     _, y_near = c.project_point(0.5, 0.65, 50.0, 26.0, {"y_fl":0.08,"y_fr":0.08,"y_near":0.98,"banner_vis":False,"banner_h":0.01})
     assert y_far < 25.0 and y_near > 45.0
+
+def test_longitudinal_series_learner():
+    from src.models.analytics.longitudinal_series_learner import record_and_evaluate_series
+    s = record_and_evaluate_series("Zimbabwe", "Chile", "TestBlock", pd.DataFrame([{"time_sec":1.0,"xgv":1.2,"speed_mps":3.4}]), "Tapiwa Mafura")
+    assert len(s) >= 1 and s["runner_form_index"].iloc[-1] > 50.0

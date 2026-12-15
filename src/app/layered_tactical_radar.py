@@ -151,7 +151,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           ctx.strokeStyle = "rgba(16, 185, 129, 0.75)"; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
           ctx.beginPath(); ctx.moveTo(bx, padY); ctx.lineTo(bx, padY + ph); ctx.stroke(); ctx.setLineDash([]);
         }}
-        if (showRoles && activeEv && activeEv.gap >= 4.8) {{
+        if (showRoles) {{ const cyM = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const cyPx = toY(cyM); const sx1 = Math.max(padX+12, Math.min(W-padX-12, bx + dir*pw*0.10)); const sx2 = Math.max(padX+16, Math.min(W-padX-16, bx + dir*pw*0.24)); ctx.strokeStyle = weAttack ? "#38bdf8" : "#ef4444"; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(sx1, by, sx2, cyPx); ctx.stroke(); ctx.beginPath(); ctx.arc(sx2, cyPx, 8, 0, Math.PI*2); ctx.stroke(); ctx.beginPath(); ctx.arc(sx2, cyPx, 15, 0, Math.PI*2); ctx.stroke(); }} if (showRoles && activeEv && activeEv.gap >= 4.8) {{
           const targetY = activeEv.channel.includes("Right") ? toY(54) : (activeEv.channel.includes("Left") ? toY(16) : toY(35));
           const sx2 = Math.max(padX + 10, Math.min(W - padX - 10, bx + dir * pw * 0.16));
           ctx.strokeStyle = weAttack ? "#38bdf8" : "#f59e0b"; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(sx2, targetY); ctx.stroke();

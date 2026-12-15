@@ -11,6 +11,7 @@ from src.app.layered_tactical_radar import render_unified_tactical_stage, render
 from src.app.media_server import ensure_media_server
 from src.models.analytics.canonical_metric_registry import compute_window_metrics
 from src.models.analytics.opponent_archetype_engine import infer_opponent_archetype
+from src.models.analytics.longitudinal_series_learner import record_and_evaluate_series
 from src.models.analytics.spatial_control_and_audit import log_calibration_audit
 from src.models.contracts.intelligence_contract import build_intelligence_stream
 from src.models.wargaming_marl.decision_comparator import evaluate_penalty_options
@@ -139,6 +140,8 @@ with d4:
     f_ch = win_tracks.drop_duplicates("time_sec") if len(win_tracks) > 0 else pd.DataFrame()
     if len(f_ch) > 1:
         st.plotly_chart(px.line(f_ch, x="clock", y=["ball_x_rts","fatigue"], title="Live Territory (m) and Monotonic Pack Fatigue (%) Timeline"), width="stretch")
+        st.subheader("Multi-Game Longitudinal Team and Player Progression")
+        st.dataframe(record_and_evaluate_series(t_us, t_opp, sel_blk, win_tracks, star_b), width="stretch")
     else:
         st.info("Run Analyze and Sync on a 10-minute block to populate temporal progression charts.")
 with d3:
