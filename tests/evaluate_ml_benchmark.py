@@ -27,5 +27,11 @@ def run_scientific_benchmark():
     print(f"=== 2. SPATIAL GEOMETRY BENCHMARK ===\nWide-Shot Lateral Spread (std_y): {std_y:.2f}m (Gate >= 8.5m)\nClose-Up Cut Rejection (50:09-50:11): {cu_rate:.1f}% (Gate >= 75.0%)")
     assert std_y >= 8.5 and cu_rate >= 75.0
 
+
+    from src.models.spatial_cv.roboflow_pitch_detector import RoboflowPitchKeypointDetector
+    rf = RoboflowPitchKeypointDetector()
+    cx_g, z_g, gs_g, hm_g = rf.detect_landmarks(None, 50.0, "MIDFIELD", 0, {"calib_conf": 0.55})
+    print(f"=== 3. ROBOFLOW .PT A/B LANDMARK READINESS ===\nActive Backend: {hm_g['landmark_src']} (weights={rf.weights_path}) / Pass Events Tracked: {eng.poss_graph.pass_count}")
+
 if __name__ == "__main__":
     run_scientific_benchmark()

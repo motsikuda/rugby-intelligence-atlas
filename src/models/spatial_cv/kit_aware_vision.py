@@ -8,6 +8,7 @@ from ultralytics import YOLO
 from src.models.spatial_cv.team_kit_and_memory import get_team_kit, TacticalExperienceBank
 from src.models.spatial_cv.pitch_geometry import analyze_pitch_markings_and_flow
 from src.models.spatial_cv.roboflow_pitch_detector import RoboflowPitchKeypointDetector
+from src.models.spatial_cv.possession_graph import BallInHandPossessionGraph
 from src.models.spatial_cv.live_match_analytics import LiveMatchAnalyticsTracker
 from src.models.spatial_cv.state_stabilizer import TacticalStateStabilizer
 from src.models.spatial_cv.scorebug_triangulator import BroadcastScorebugTriangulator
@@ -82,6 +83,7 @@ class KitAwareVisionEngine:
         start_f, end_f, stride = int(s_sec * src_fps), int(e_sec * src_fps), max(1, int(round(src_fps / sample_fps)))
         self.cal = StadiumEnvironmentCalibrator()
         self.rf_det = RoboflowPitchKeypointDetector()
+        self.poss_graph = BallInHandPossessionGraph()
         self.lm_eng = RugbyLandmarkAndLawEngine()
         self.cal.calibrate_from_video(cap, start_f, end_f, self.model, us_kit, opp_kit)
         if start_f > 0:
@@ -164,7 +166,8 @@ class KitAwareVisionEngine:
                 topo = analyze_pack_topology(players_only, ema_bx, ema_by)
                 j_rat = float(np.max(box_heights)/max(1.0, med_h)) if len(box_heights) > 0 else 1.0
                 ml_lbl, ml_p = predict_set_piece_ml([homog_meta.get("banner_px",28.0), med_h/max(14.0,homog_meta.get("banner_px",28.0)), int(homog_meta.get("tramline_vis",False)), int(np.sum(np.hypot(xs-ema_bx,ys-ema_by)<=4.8)), float(np.std(xs)), float(np.std(ys)), j_rat, float(np.mean(spds)), int(ema_by<=18.0 or ema_by>=52.0)])
-                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, -1 if t_sec < 2580.0 else 1, ml_lbl if ml_p >= 0.55 else "")
+                we_g, pass_cnt, carrier_tid = self.poss_graph.update(players_only, ema_bx, ema_by, prev_we_att)
+                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, we_g, -1 if t_sec < 2580.0 else 1, ml_lbl if ml_p >= 0.55 else "")
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:
                     ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)
