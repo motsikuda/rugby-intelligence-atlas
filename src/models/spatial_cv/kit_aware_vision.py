@@ -144,6 +144,10 @@ class KitAwareVisionEngine:
                 if (not is_dive_box) and foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([28, 30, 30]), np.array([92, 255, 255])) > 0)) < 0.22:
                     continue
                 role = self._classify_torso_role(frame, box, us_kit, opp_kit)
+                if role == "Referee" and ((box[3]-box[1])/max(1.0, box[2]-box[0])) >= 2.8:
+                    goal_side = -1 if xm < 50.0 else 1
+                    cam_x = 0.65 * cam_x + 0.35 * (10.0 if goal_side == -1 else 90.0)
+                    continue
                 spd = 0.0
                 if tid in prev_pos:
                     px, py, pt_t = prev_pos[tid]
