@@ -18,6 +18,7 @@ from src.models.wargaming_marl.decision_comparator import evaluate_penalty_optio
 
 st.set_page_config(page_title="Rugby Intelligence Universal Multi-Layer Tactical Command OS", layout="wide")
 ensure_media_server(8502)
+st.markdown("<style>.stApp{background:radial-gradient(circle at top right,#0d1b36 0%,#050a18 65%);color:#f8fafc;}div[data-testid=stMetric]{background:rgba(15,23,42,0.85);border:1px solid #1e293b;border-top:3px solid #10b981;border-radius:10px;padding:12px;}div[data-testid=stExpander]{background:rgba(12,21,42,0.78);border:1px solid #1e293b;border-radius:10px;}</style>",unsafe_allow_html=True)
 
 class SmoothCounterfactualEnsemble:
     def __init__(self, gb, lr): self.gb, self.lr = gb, lr
@@ -46,16 +47,15 @@ st.markdown("""
   </div>
 </div>
 """, unsafe_allow_html=True)
-st.info("WORKFLOW JOURNEY:  [1] Select Match & 10-Min Block  ->  [2] Inspect Synchronized 2D Stadium & xGV Sparkline  ->  [3] Simulate Penalty EP & 2026 Laws  ->  [4] Export Executive Dossier")
-st.markdown("#### STAGE 1: MATCH CONTEXT & 10-MINUTE TACTICAL BLOCK SELECTOR")
-c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
-t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
-t_opp = c2.selectbox("Opponent XV:", teams, index=ia, key="t_opp")
-kit_opts = ("Auto (Team Official Kit)", "Green / White", "Red / Crimson", "Blue / Navy", "White", "Gold / Yellow", "Black")
-us_kit_ov = c3.selectbox(f"{t_us} Kit:", kit_opts, key="uk_ov")
-opp_kit_ov = c4.selectbox(f"{t_opp} Kit:", kit_opts, key="ok_ov")
-env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
-ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
+with st.expander("Match Context, Kit Calibration and Referee Profile (Click to Configure)", expanded=False):
+    c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
+    t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
+    t_opp = c2.selectbox("Opponent XV:", teams, index=ia, key="t_opp")
+    kit_opts = ("Auto (Team Official Kit)", "Green / White", "Red / Crimson", "Blue / Navy", "White", "Gold / Yellow", "Black")
+    us_kit_ov = c3.selectbox(f"{t_us} Kit:", kit_opts, key="uk_ov")
+    opp_kit_ov = c4.selectbox(f"{t_opp} Kit:", kit_opts, key="ok_ov")
+    env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
+    ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
 
 us_23, opp_23 = eng.build_team_23(t_us, env_mode, 6), eng.build_team_23(t_opp, env_mode, 6)
 us_gnn, opp_gnn = eng.score_xv_gnn(us_23), eng.score_xv_gnn(opp_23)
@@ -102,6 +102,10 @@ st.markdown("#### STAGE 3: CLOSED-LOOP COUNTERFACTUAL WARGAMER & UCB1 SELF-LEARN
 col_cf, col_ucb = st.columns((1.05, 1.15))
 with col_cf:
     cf = joblib.load("src/models/wargaming_marl/counterfactual_models.joblib")
+    p1, p2, p3 = st.columns(3)
+    if p1.button("Preset: Springbok Squeeze (+35% Kicks)", width="stretch"): st.session_state["w_ks7"],st.session_state["w_ps7"],st.session_state["w_pens7"]=35,5,-25
+    if p2.button("Preset: All Blacks Tempo (+40% Tempo)", width="stretch"): st.session_state["w_ks7"],st.session_state["w_ps7"],st.session_state["w_pens7"]=10,40,-20
+    if p3.button("Preset: Discipline Lock (-35% Pens)", width="stretch"): st.session_state["w_ks7"],st.session_state["w_ps7"],st.session_state["w_pens7"]=20,20,-35
     sc1, sc2, sc3 = st.columns(3)
     td = brief.get("telemetry_deltas", {})
     ks = sc1.slider("Kicks Shift (%):", -30, 50, int(td.get("rec_kick_shift", 20)), key="w_ks7")
@@ -136,7 +140,7 @@ p_dist = st.slider("Penalty Distance to Try Line (m) — Multi-Action EP Compara
 st.dataframe(evaluate_penalty_options(p_dist, u_row, o_row, ref_eval), width="stretch")
 st.markdown("#### STAGE 4: EXECUTIVE MATCH DOSSIER & 23-MAN GNN SQUAD INTELLIGENCE")
 d1, d2, d3, d4 = st.tabs(("Executive Tactical Dossier", "Telemetry and xGV Analytics", f"23-Man GNN Squads ({t_us} vs {t_opp})", "Metric Registry and Audit (WP1-WP8)"))
-with d4:
+with d2:
     f_ch = win_tracks.drop_duplicates("time_sec") if len(win_tracks) > 0 else pd.DataFrame()
     if len(f_ch) > 1:
         st.plotly_chart(px.line(f_ch, x="clock", y=["ball_x_rts","fatigue"], title="Live Territory (m) and Monotonic Pack Fatigue (%) Timeline"), width="stretch")
@@ -144,7 +148,7 @@ with d4:
         st.dataframe(record_and_evaluate_series(t_us, t_opp, sel_blk, win_tracks, star_b), width="stretch")
     else:
         st.info("Run Analyze and Sync on a 10-minute block to populate temporal progression charts.")
-with d3:
+with d4:
     arch = infer_opponent_archetype(win_tracks, win_events, o_row, t_opp)
     st.info(f"WP4 Opponent Archetype: {arch['primary_archetype']} | Vulnerability: {arch['structural_vulnerability']}")
     st.dataframe(compute_window_metrics(win_tracks, t_us), width="stretch")
@@ -166,7 +170,7 @@ with d1:
     with st.expander("Full Markdown Brief Preview"):
         st.markdown(brief["brief_md"])
     st.download_button("Download Executive Tactical Dossier (.md)", data=brief["brief_md"], file_name=f"{t_us}_vs_{t_opp}_Tactical_Dossier.md", mime="text/markdown")
-with d2:
+with d3:
     r1, r2 = st.columns(2)
     r1.dataframe(us_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)
     r2.dataframe(opp_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)
