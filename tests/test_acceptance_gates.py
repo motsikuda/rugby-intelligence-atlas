@@ -76,3 +76,10 @@ def test_longitudinal_series_learner():
     from src.models.analytics.longitudinal_series_learner import record_and_evaluate_series
     s = record_and_evaluate_series("Zimbabwe", "Chile", "TestBlock", pd.DataFrame([{"time_sec":1.0,"xgv":1.2,"speed_mps":3.4}]), "Tapiwa Mafura")
     assert len(s) >= 1 and s["runner_form_index"].iloc[-1] > 50.0
+
+def test_unskew_slanted_defensive_line():
+    c = StadiumEnvironmentCalibrator()
+    meta = {"y_fl":0.32,"y_fr":0.32,"y_near":0.95,"dx_dy":0.50,"banner_vis":False}
+    x_top, _ = c.project_point(0.40, 0.45, 50.0, 26.0, meta)
+    x_bot, _ = c.project_point(0.60, 0.85, 50.0, 26.0, meta)
+    assert abs(x_top - x_bot) < 2.5
