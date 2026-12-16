@@ -11,7 +11,7 @@ class BallInHandPossessionGraph:
             return prev_we_attack, self.pass_count, None
         nearest = min(players_only, key=lambda p: np.hypot(p[2] - bx, p[3] - by))
         dist = float(np.hypot(nearest[2] - bx, nearest[3] - by))
-        if dist <= 3.4:
+        if dist <= 4.2:
             if nearest[1] == self.carrier_side:
                 self.flip_streak = 0
                 if self.carrier_id is not None and nearest[0] != self.carrier_id:

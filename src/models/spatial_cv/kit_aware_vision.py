@@ -138,6 +138,9 @@ class KitAwareVisionEngine:
                 fx, fy = float((box[0] + box[2]) / 2.0), float(box[3])
                 exp_h = max(42.0, self.cal.h_slope * 0.62 + self.cal.h_inter)
                 zoom_span = float(np.clip(48.0 * (exp_h / max(med_h, 42.0)), 24.0, 52.0))
+                y_lim = (homog_meta.get("y_fl",0.34) + (fx/max(w,1))*(homog_meta.get("y_fr",0.34)-homog_meta.get("y_fl",0.34))) * h
+                if fy < y_lim - 4.0:
+                    continue
                 xm, ym = self.cal.project_point(fx / max(w, 1), fy / max(h, 1), cam_x, zoom_span, homog_meta)
                 foot_roi = frame[max(0, int(box[3])-14):min(h, int(box[3])+10), max(0, int(box[0])-8):min(w, int(box[2])+8)]
                 is_dive_box = ((box[2]-box[0])/max(1.0,box[3]-box[1])) >= 1.25
