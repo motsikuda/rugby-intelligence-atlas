@@ -7,6 +7,7 @@ import supervision as sv
 from ultralytics import YOLO
 from src.models.spatial_cv.team_kit_and_memory import get_team_kit, TacticalExperienceBank
 from src.models.spatial_cv.pitch_geometry import analyze_pitch_markings_and_flow
+from src.models.spatial_cv.roboflow_pitch_detector import RoboflowPitchKeypointDetector
 from src.models.spatial_cv.live_match_analytics import LiveMatchAnalyticsTracker
 from src.models.spatial_cv.state_stabilizer import TacticalStateStabilizer
 from src.models.spatial_cv.scorebug_triangulator import BroadcastScorebugTriangulator
@@ -80,6 +81,7 @@ class KitAwareVisionEngine:
         s_sec, e_sec = max(0.0, float(start_sec)), min(float(end_sec), total_vid_sec) if total_vid_sec > 0 else float(end_sec)
         start_f, end_f, stride = int(s_sec * src_fps), int(e_sec * src_fps), max(1, int(round(src_fps / sample_fps)))
         self.cal = StadiumEnvironmentCalibrator()
+        self.rf_det = RoboflowPitchKeypointDetector()
         self.lm_eng = RugbyLandmarkAndLawEngine()
         self.cal.calibrate_from_video(cap, start_f, end_f, self.model, us_kit, opp_kit)
         if start_f > 0:
@@ -111,6 +113,7 @@ class KitAwareVisionEngine:
             med_h = float(np.clip(np.median(box_heights), 35.0, 260.0))
             px_per_m = med_h / 1.85
             prev_gray, cam_x, cam_y, zone_tag, goal_side, homog_meta = analyze_pitch_markings_and_flow(frame, prev_gray, cam_x, cam_y, px_per_m)
+            cam_x, zone_tag, goal_side, homog_meta = self.rf_det.detect_landmarks(frame, cam_x, zone_tag, goal_side, homog_meta)
             goal_side, zone_tag, dive_det = self.lm_eng.detect_goalposts_and_dives(frame, person_dets, zone_tag, goal_side)
             if goal_side != 0:
                 pass
@@ -147,7 +150,7 @@ class KitAwareVisionEngine:
                 prev_pos[tid] = (xm, ym, t_sec)
                 frame_entities.append((tid, role, xm, ym, spd, tuple(map(int, box))))
             players_only = [e for e in frame_entities if e[1] != "Referee"]
-            if len(players_only) < 2 or med_h > 290.0:
+            if len(players_only) < 2 or med_h > 215.0:
                 phase_state, possession, max_gap, play_type, attack_dir = "CLOSEUP_CUT", "Close-Up / Replay", 0.0, "HOLD", 1
             else:
                 xs, ys, spds = np.array([p[2] for p in players_only]), np.array([p[3] for p in players_only]), np.array([p[4] for p in players_only])
