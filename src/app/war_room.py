@@ -3,6 +3,7 @@ sys.path.append(os.path.abspath("."))
 import joblib, numpy as np, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 from src.laws_neuro_symbolic.law_rag_and_ref import WorldRugbyLawRAG, RefereeBiasSimulator
 from src.models.spatial_cv.kit_aware_vision import KitAwareVisionEngine
+from src.models.spatial_cv.match_ingestor import load_match_catalog, ingest_match_source
 from src.models.spatial_cv.team_kit_and_memory import TacticalExperienceBank
 from src.models.spatial_cv.set_piece_and_kicking_chess import SetPieceAndKickingEngine
 from src.models.wargaming_marl.live_match_theatre import LiveMatchTheatreEngine
@@ -69,7 +70,20 @@ tracks_df = pd.read_parquet("data/processed/tactical_match_telemetry.parquet") i
 events_df = pd.read_parquet("data/processed/tactical_match_events.parquet") if os.path.exists("data/processed/tactical_match_events.parquet") else pd.DataFrame()
 brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
 
-saved_default = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "static/sample_clip.mp4"
+cat_df = load_match_catalog()
+with st.expander("Ingest New Match (YouTube URL or .mp4) and Continuous Reservoir Learning", expanded=False):
+    u1, u2, u3, u4 = st.columns((1.8, 0.9, 0.9, 1.0))
+    new_url = u1.text_input("YouTube Match Link or Local .mp4:", "", key="yt_in")
+    in_us = u2.selectbox("Home / Our XV:", teams, index=ih, key="in_us")
+    in_opp = u3.selectbox("Away / Opp XV:", teams, index=ia, key="in_opp")
+    u4.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+    if u4.button("Ingest and Learn Match", width="stretch") and new_url.strip():
+        with st.spinner("Downloading Match, Extracting Landmarks and Updating Reservoir Model..."):
+            ingest_match_source(new_url.strip(), in_us, in_opp, auto_learn=True)
+        st.rerun()
+sel_mid = st.selectbox("Active Match Bundle (Unique Match ID):", cat_df["title"].tolist(), key="sel_mid")
+m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
+saved_default = str(m_row["video_path"])
 blocks_10m = {
     "2nd-Half Comeback Surge (47:50–48:40)": (47.83, 48.67),
     "Block 1: 00–10m (Opening Blitz)": (0.0, 10.0),
