@@ -1,0 +1,13 @@
+names:
+- perimeter_banner
+- try_line_solid
+- goalpost_upright
+- line_22m_solid
+- line_50m_solid
+- line_10m_dashed
+- tramline_5m_15m_dashed
+- corner_flag_intersection
+nc: 8
+path: C:\Users\Lenovo\rugby-intelligence-atlas\rugby-intelligence-atlas\data\datasets\rugby_env_yolo
+train: images/train
+val: images/val
