@@ -47,12 +47,12 @@ class StadiumEnvironmentCalibrator:
         y_nr = float(homog_meta.get("y_near", 0.96))
         dx_dy = float(homog_meta.get("dx_dy", 0.0))
         span_y = max(0.25, y_nr - 0.5 * (y_fl + y_fr))
-        shift_top = -0.5 * span_y * dx_dy
-        shift_bot = 0.5 * span_y * dx_dy
+        shift_top = -0.5 * dx_dy
+        shift_bot = 0.5 * dx_dy
         # Far touchline is foreshortened horizontally (0.14..0.86) relative to near touchline (0.0..1.0)
         src_pts = np.float32([[0.14 + shift_top, y_fl], [0.86 + shift_top, y_fr], [0.00 + shift_bot, y_nr], [1.00 + shift_bot, y_nr]])
         b_vis = bool(homog_meta.get("banner_vis", True)); b_h = float(homog_meta.get("banner_h", 0.04))
-        y0, y1 = (2.0, 40.0) if (b_vis and b_h >= 0.14) else ((28.0, 67.0) if (not b_vis and zoom_span < 38.0) else (-2.0, 66.5))
+        y0, y1 = (2.0, 24.0) if (b_vis and b_h >= 0.10) else ((28.0, 67.0) if (not b_vis and zoom_span < 38.0) else (-2.0, 66.5))
         dst_pts = np.float32([[0.0, y0], [1.0, y0], [0.0, y1], [1.0, y1]])
         H_mat = cv2.getPerspectiveTransform(src_pts, dst_pts)
         pt = np.array([[[float(np.clip(fx_norm, 0.0, 1.0)), float(np.clip(fy_norm, min(y_fl, y_fr) - 0.02, 0.99))]]], dtype=np.float32)

@@ -11,6 +11,7 @@ from src.models.spatial_cv.live_match_analytics import LiveMatchAnalyticsTracker
 from src.models.spatial_cv.state_stabilizer import TacticalStateStabilizer
 from src.models.spatial_cv.scorebug_triangulator import BroadcastScorebugTriangulator
 from src.models.spatial_cv.rugby_formation_grammar import classify_rugby_formation
+from src.models.spatial_cv.set_piece_ml_classifier import predict_set_piece_ml
 from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
 from src.models.spatial_cv.rugby_landmark_detector import RugbyLandmarkAndLawEngine
 from src.models.spatial_cv.spatial_topology_engine import analyze_pack_topology, rts_smooth_trajectory, compute_xgv_state
@@ -158,7 +159,9 @@ class KitAwareVisionEngine:
                 ema_bx, ema_by = 0.65 * ema_bx + 0.35 * raw_bx, 0.65 * ema_by + 0.35 * raw_by
                 ball_dx = abs(ema_bx - prev_bx)
                 topo = analyze_pack_topology(players_only, ema_bx, ema_by)
-                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, -1 if t_sec < 2580.0 else 1)
+                j_rat = float(np.max(box_heights)/max(1.0, med_h)) if len(box_heights) > 0 else 1.0
+                ml_lbl, ml_p = predict_set_piece_ml([homog_meta.get("banner_px",28.0), med_h/max(14.0,homog_meta.get("banner_px",28.0)), int(homog_meta.get("tramline_vis",False)), int(np.sum(np.hypot(xs-ema_bx,ys-ema_by)<=4.8)), float(np.std(xs)), float(np.std(ys)), j_rat, float(np.mean(spds)), int(ema_by<=18.0 or ema_by>=52.0)])
+                phase_state, possession, attack_dir, prev_we_att = classify_rugby_formation(players_only, t_us, t_opp, ema_bx, ema_by, ball_dx, ball_airborne, prev_we_att, -1 if t_sec < 2580.0 else 1, ml_lbl if ml_p >= 0.55 else "")
                 is_pile, pile_px = self.cal.detect_merged_pile(frame, person_dets, us_kit, opp_kit)
                 if is_pile and pile_px is not None:
                     ema_bx, ema_by = self.cal.project_point(pile_px[0] / max(w, 1), pile_px[1] / max(h, 1), cam_x, zoom_span, homog_meta)

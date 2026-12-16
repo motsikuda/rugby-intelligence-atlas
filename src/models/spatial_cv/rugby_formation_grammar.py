@@ -21,14 +21,16 @@ def classify_rugby_formation(players_only: list, t_us: str, t_opp: str, ema_bx: 
     p_us, p_opp = [p for p in pack if p[1] == "Our_XV"], [p for p in pack if p[1] == "Opponent_XV"]
     p_std_x = float(np.std([p[2] for p in pack])) if len(pack) >= 3 else 8.0
     p_std_y = float(np.std([p[3] for p in pack])) if len(pack) >= 3 else 8.0
-    tight_cnt = int(np.sum(np.hypot(xs - ema_bx, ys - ema_by) <= 7.5))
-    if ball_airborne or (ball_dx > 10.5 and mean_spd > 4.2):
+    tight_cnt = int(np.sum(np.hypot(xs - ema_bx, ys - ema_by) <= 4.6))
+    if topo_state in ("SCRUM_PLATFORM","LINEOUT_CONTEST","DRIVING_MAUL","RED_ZONE_GOAL_LINE_STAND"):
+        state = topo_state
+    elif ball_airborne or (ball_dx > 10.5 and mean_spd > 4.2):
         state = "TERRITORIAL_KICK_CHASE"
-    elif len(p_us) >= 2 and len(p_opp) >= 2 and mean_spd < 3.0 and (topo_state == "LINEOUT_CHAIN" or (p_std_x < 5.8 and p_std_y > 6.5)):
+    elif len(p_us) >= 2 and len(p_opp) >= 2 and mean_spd < 3.0 and (topo_state == "LINEOUT_CHAIN" or ((ema_by <= 18.5 or ema_by >= 51.5 or (p_std_x < 5.5 and p_std_y > 6.5)))):
         state = "LINEOUT_CONTEST"
-    elif len(p_us) >= 2 and len(p_opp) >= 2 and p_std_x < 5.0 and p_std_y < 5.8 and mean_spd < 1.9:
+    elif len(p_us) >= 2 and len(p_opp) >= 2 and tight_cnt >= 5 and mean_spd < 1.55:
         state = "SCRUM_PLATFORM"
-    elif tight_cnt >= 4 and p_std_x < 5.5 and 1.6 <= mean_spd <= 3.6:
+    elif tight_cnt >= 5 and 0.35 <= mean_spd <= 2.6:
         state = "DRIVING_MAUL"
     elif (ema_bx >= 85.0 or ema_bx <= 15.0) and tight_cnt >= 3 and mean_spd < 3.4:
         state = "RED_ZONE_GOAL_LINE_STAND"
