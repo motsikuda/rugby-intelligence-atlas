@@ -86,6 +86,8 @@ class KitAwareVisionEngine:
         self.poss_graph = BallInHandPossessionGraph()
         self.lm_eng = RugbyLandmarkAndLawEngine()
         self.cal.calibrate_from_video(cap, start_f, end_f, self.model, us_kit, opp_kit)
+        if getattr(self, "pre_us_lab", None) is not None: self.cal.us_lab = self.pre_us_lab
+        if getattr(self, "pre_opp_lab", None) is not None: self.cal.opp_lab = self.pre_opp_lab
         if start_f > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
         raw_preview, static_preview = "data/processed/raw_vision_preview.mp4", "static/active_clip.mp4"

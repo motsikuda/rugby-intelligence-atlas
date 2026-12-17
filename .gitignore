@@ -1,4 +1,4 @@
-﻿venv/
+venv/
 .venv/
 __pycache__/
 *.pyc
@@ -15,3 +15,7 @@ static/*.mp4
 __pycache__/
 
 !static/sample_clip.mp4
+
+data/datasets/
+runs/detect/val*
+runs/env_train/
