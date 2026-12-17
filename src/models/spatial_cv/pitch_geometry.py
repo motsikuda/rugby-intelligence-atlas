@@ -84,5 +84,6 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
         zone_tag = "22M_SOLID_LINE"
     else:
         cam_x = 0.96 * cam_x + 0.04 * 50.0
+    if abs(line_dx_dy) < 0.01: line_dx_dy = float(np.clip((50.0 - cam_x) * 0.0042, -0.18, 0.18))
     homog_meta = {"y_fl": y_far_left / h, "banner_h": banner_h_norm, "banner_px": round(b_px, 1), "banner_vis": banner_vis, "tramline_vis": tramline_vis, "y_fr": y_far_right / h, "y_near": y_near / h, "dx_dy": line_dx_dy, "banner_skew_deg": round(float(np.degrees(np.arctan((y_far_right-y_far_left)/max(1.0,float(w)))+np.arctan(line_dx_dy))),2), "calib_conf": round(min(1.0, 0.35 + 0.15*(solid_cnt+dashed_cnt) + (0.35 if goal_side!=0 else (0.20 if tramline_vis else 0.0))), 2)}
     return gray, cam_x, 35.0, zone_tag, goal_side, homog_meta
