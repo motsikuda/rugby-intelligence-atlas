@@ -40,14 +40,14 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
             if y2 < y1:
                 x1, y1, x2, y2 = x2, y2, x1, y1
             dy, dx = float(y2 - y1), float(x2 - x1)
-            if dy > h * 0.12 and abs(dx / dy) <= 1.25:
+            if dy > h * 0.12 and abs(dx / dy) <= 0.38:
                 dx_per_dy.append(dx / dy)
                 pxs = np.clip(np.linspace(x1, x2, 24).astype(int), 0, w - 1)
                 pys = np.clip(np.linspace(y1, y2, 24).astype(int), 0, h - 1)
                 fill = float(np.mean(turf_lines[pys, pxs] > 0))
                 if fill >= 0.60: solid_cnt += 1
                 elif 0.20 <= fill < 0.60: dashed_cnt += 1
-    line_dx_dy = float(np.clip(np.median(dx_per_dy), -0.85, 0.85)) if dx_per_dy else 0.0
+    line_dx_dy = float(np.clip(np.median(dx_per_dy), -0.35, 0.35)) if dx_per_dy else 0.0
 
     y_f_avg = 0.5 * (y_far_left + y_far_right)
     g_full = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)

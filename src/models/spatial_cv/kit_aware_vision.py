@@ -146,7 +146,7 @@ class KitAwareVisionEngine:
                 xm, ym = self.cal.project_point(fx / max(w, 1), fy / max(h, 1), cam_x, zoom_span, homog_meta)
                 foot_roi = frame[max(0, int(box[3])-14):min(h, int(box[3])+10), max(0, int(box[0])-8):min(w, int(box[2])+8)]
                 is_dive_box = ((box[2]-box[0])/max(1.0,box[3]-box[1])) >= 1.25
-                if (not is_dive_box) and foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([28, 30, 30]), np.array([92, 255, 255])) > 0)) < 0.22:
+                if (not is_dive_box) and foot_roi.size > 0 and float(np.mean(cv2.inRange(cv2.cvtColor(foot_roi, cv2.COLOR_BGR2HSV), np.array([22, 18, 18]), np.array([95, 255, 255])) > 0)) < 0.10:
                     continue
                 role = self._classify_torso_role(frame, box, us_kit, opp_kit)
                 if role == "Referee" and ((box[3]-box[1])/max(1.0, box[2]-box[0])) >= 2.8:
