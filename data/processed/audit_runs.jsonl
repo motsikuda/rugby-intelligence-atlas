@@ -136,3 +136,11 @@
 {"ts_utc": "2026-12-17T07:55:55.720517+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}
 {"ts_utc": "2026-12-17T08:00:06.784631+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}
 {"ts_utc": "2026-12-17T08:13:58.849424+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}
+{"ts_utc": "2026-12-17T08:15:01.727266+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:15:17.034215+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:15:42.033527+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:18:05.030419+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:18:54.830636+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:19:20.391033+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:21:01.182093+00:00", "match": "Zimbabwe vs Chile", "window": "Default", "law_version_id": "world_rugby_2026_11", "frames": 0, "mean_calib_conf": 0.5}
+{"ts_utc": "2026-12-17T08:33:57.219628+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}

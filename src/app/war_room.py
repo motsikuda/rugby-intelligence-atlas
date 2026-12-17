@@ -49,23 +49,41 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 cat_df = load_match_catalog()
-is_admin = (str(st.query_params.get("admin", "0")) == "1") or (st.session_state.get("admin_pin", "") == "2026")
+if str(st.query_params.get("admin", "0")) == "1": st.session_state["is_admin_authed"] = True
 with st.sidebar:
     st.markdown("**System Role**")
-    if not is_admin: st.text_input("Admin Key (Optional):", type="password", key="admin_pin")
-    else: st.success("Admin Ingestion & Learning Active")
+    if not st.session_state.get("is_admin_authed", False):
+        pin_try = st.text_input("Admin Key (Optional):", type="password", key="admin_pin_box")
+        if pin_try == "2026":
+            st.session_state["is_admin_authed"] = True
+            st.rerun()
+    else:
+        st.success("Admin Ingestion & Learning Active")
+        if st.button("Exit Admin Mode", key="btn_exit_adm"):
+            st.session_state["is_admin_authed"] = False
+            st.rerun()
+is_admin = bool(st.session_state.get("is_admin_authed", False))
 if is_admin:
     with st.expander("[ADMIN] Ingest New Match (YouTube URL or .mp4) & Continuous Learning", expanded=True):
-        u1, u2, u3, u4, u5 = st.columns((1.5, 0.85, 0.85, 1.0, 0.95))
-        new_url = u1.text_input("YouTube URL or Local .mp4:", "", key="yt_in")
-        in_us = u2.selectbox("Home XV:", teams, index=ih, key="in_us")
-        in_opp = u3.selectbox("Away XV:", teams, index=ia, key="in_opp")
-        in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1", key="in_ed")
-        u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-        if u5.button("Ingest & Learn", width="stretch") and new_url.strip():
-            p_adm = st.progress(0.0, text="Starting 5-stage match ingestion...")
-            meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=lambda pct, msg: p_adm.progress(pct, text=msg))
+        with st.form("admin_ingest_form", clear_on_submit=False):
+            u1, u2, u3, u4, u5 = st.columns((1.5, 0.85, 0.85, 1.0, 0.95))
+            new_url = u1.text_input("YouTube URL or Local .mp4:", "")
+            in_us = u2.selectbox("Home XV:", teams, index=ih)
+            in_opp = u3.selectbox("Away XV:", teams, index=ia)
+            in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1")
+            u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            sub_ing = u5.form_submit_button("Ingest & Learn", width="stretch")
+        if sub_ing and new_url.strip():
+            with st.status("Running 5-Stage Match Ingestion & Calibration...", expanded=True) as adm_st:
+                p_adm = st.progress(0.0, text="Initializing...")
+                def _adm_cb(pct, msg):
+                    p_adm.progress(pct, text=msg)
+                    st.write(msg)
+                meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=_adm_cb)
+                adm_st.update(label="Match Mastered & Saved to Catalog!", state="complete")
             st.session_state["last_ingested"] = meta_out
+            cat_df = load_match_catalog()
+            st.session_state["sel_mid"] = cat_df[cat_df["match_id"] == meta_out["match_id"]].iloc[0]["title"]
             st.rerun()
         if "last_ingested" in st.session_state:
             li = st.session_state["last_ingested"]
