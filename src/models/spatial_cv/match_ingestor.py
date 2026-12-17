@@ -56,7 +56,7 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto
     if src_url_or_path.startswith(("http://","https://")):
         subprocess.run([sys.executable, "-m", "pip", "install", "-U", "-q", "yt-dlp"], check=False)
         ff = imageio_ffmpeg.get_ffmpeg_exe()
-        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=android,web", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
+        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=tv_embedded,mweb", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
         subprocess.run(cmd, check=True)
         _parse_vtt_cues(f"data/raw/{mid}*.vtt", mid)
         out_mp4 = _trim_dead_time(out_mp4)
