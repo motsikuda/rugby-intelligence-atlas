@@ -74,8 +74,8 @@ if is_admin:
             in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1")
             u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
             r1, r2 = st.columns(2)
-            our_r_in = r1.text_area("Home Matchday 23 (#1-#23):", NL.join(default_roster_lines(in_us)), height=110)
-            opp_r_in = r2.text_area("Away Matchday 23 (#1-#23):", NL.join(default_roster_lines(in_opp)), height=110)
+            our_r_in = r1.text_area("Home Matchday 23 (#1-#23):", "\n".join(default_roster_lines(in_us)), height=110)
+            opp_r_in = r2.text_area("Away Matchday 23 (#1-#23):", "\n".join(default_roster_lines(in_opp)), height=110)
             sub_ing = u5.form_submit_button("Ingest & Learn", width="stretch")
         if sub_ing and new_url.strip():
             with st.status("Running 5-Stage Match Ingestion & Calibration...", expanded=True) as adm_st:
