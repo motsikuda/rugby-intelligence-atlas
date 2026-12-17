@@ -1,7 +1,9 @@
-import os, re, glob, subprocess, sys, hashlib, cv2, shutil, imageio_ffmpeg
+import os, re, glob, json, subprocess, sys, hashlib, cv2, shutil, imageio_ffmpeg
 import numpy as np, pandas as pd
 from ultralytics import YOLO
 from src.models.spatial_cv.multi_match_dataset_builder import build_balanced_multimatch_dataset
+from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
+from src.models.spatial_cv.team_kit_and_memory import resolve_team_kits
 
 CATALOG_PATH = "data/processed/match_catalog.parquet"
 
@@ -53,43 +55,74 @@ def _trim_dead_time(mp4_path: str) -> str:
             subprocess.run([ff, "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", trimmed], check=False)
     return trimmed if os.path.exists(trimmed) and os.path.getsize(trimmed) > 100000 else mp4_path
 
-def _parse_vtt_cues(vtt_glob: str, mid: str):
+def _parse_vtt_cues(vtt_glob: str, bdir: str, mid: str) -> int:
     files = glob.glob(vtt_glob)
-    if not files: return
+    if not files: return 0
     txt = open(files[0], encoding="utf-8", errors="ignore").read()
     kws = ["scrum","lineout","maul","50:22","try","penalty","ruck","turnover","kick"]
     rows = []
-    for blk in txt.split("\n\n"):
+    for blk in txt.split(NL+NL):
         m = re.search(r"(\d+:\d+:\d+\.\d+) -->", blk)
         if m and any(k in blk.lower() for k in kws):
             hit = [k for k in kws if k in blk.lower()][0]
             rows.append({"match_id": mid, "ts": m.group(1), "cue": hit, "text": blk.splitlines()[-1][:140]})
-    if rows: pd.DataFrame(rows).to_parquet(f"data/processed/{mid}_cues.parquet", index=False)
+    if rows:
+        pd.DataFrame(rows).to_parquet(f"{bdir}/cues.parquet", index=False)
+        pd.DataFrame(rows).to_parquet(f"data/processed/{mid}_cues.parquet", index=False)
+    return len(rows)
 
-def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto_learn: bool = True) -> dict:
+def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixture_label: str = "", auto_learn: bool = True, progress_cb=None) -> dict:
+    def _cb(pct, msg):
+        if progress_cb: progress_cb(pct, msg)
     os.makedirs("data/raw", exist_ok=True)
-    uid = hashlib.md5(src_url_or_path.encode()).hexdigest()[:6]
+    flab = fixture_label.strip() or "Match Edition"
+    uid = hashlib.md5(f"{src_url_or_path}|{our_team}|{opp_team}|{flab}".encode()).hexdigest()[:6]
     mid = f"{our_team[:3].upper()}_v_{opp_team[:3].upper()}_{uid}"
+    bdir = f"data/matches/{mid}"
+    os.makedirs(bdir, exist_ok=True)
     out_mp4 = f"data/raw/{mid}.mp4"
+    vtt_count = 0
+    _cb(0.10, f"[1/5] Downloading video & VTT cues for {our_team} vs {opp_team} ({flab})...")
     if src_url_or_path.startswith(("http://","https://")):
         ff = imageio_ffmpeg.get_ffmpeg_exe()
-        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=tv_simply,default,-tv", "--js-runtimes", "deno,node", "-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/b/best", "--ignore-errors", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
-        subprocess.run(cmd, check=True)
-        _parse_vtt_cues(f"data/raw/{mid}*.vtt", mid)
-        out_mp4 = _trim_dead_time(out_mp4)
+        cmd = [sys.executable, "-m", "yt_dlp", "--no-playlist", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=tv_simply,default,-tv", "--js-runtimes", "deno,node", "-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/b/best", "--ignore-errors", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
+        subprocess.run(cmd, check=False)
+        if not (os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 100000): raise RuntimeError(f"Download failed for {src_url_or_path}")
+        vtt_count = _parse_vtt_cues(f"data/raw/{mid}*.vtt", bdir, mid)
     else:
-        out_mp4 = _trim_dead_time(src_url_or_path)
-    cat = load_match_catalog()
-    row = pd.DataFrame([{"match_id":mid,"title":f"{our_team} vs {opp_team} ({mid})","our_team":our_team,"opp_team":opp_team,"video_path":out_mp4,"us_kit":"Auto (Team Official Kit)","opp_kit":"Auto (Team Official Kit)"}])
-    cat = pd.concat([cat[cat["match_id"] != mid], row], ignore_index=True)
-    cat.to_parquet(CATALOG_PATH, index=False)
+        if not os.path.exists(src_url_or_path): raise FileNotFoundError(f"Not found: {src_url_or_path}")
+        shutil.copy(src_url_or_path, out_mp4)
+    _cb(0.32, "[2/5] Excising pre-match Haka/ceremonies & halftime break...")
+    out_mp4 = _trim_dead_time(out_mp4)
+    bundle_mp4 = f"{bdir}/video.mp4"
+    if os.path.abspath(out_mp4) != os.path.abspath(bundle_mp4): shutil.copy(out_mp4, bundle_mp4)
+    _cb(0.55, f"[3/5] Calibrating CIE-LAB kits & stadium horizon...")
+    cal = StadiumEnvironmentCalibrator()
+    us_kit, opp_kit = resolve_team_kits(our_team, opp_team)
+    cap = cv2.VideoCapture(bundle_mp4)
+    tot_f, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0), cap.get(cv2.CAP_PROP_FPS) or 25.0
+    if tot_f > 0 and os.path.exists("yolov8n.pt"): cal.calibrate_from_video(cap, 0, min(tot_f, int(fps * 300)), YOLO("yolov8n.pt"), us_kit, opp_kit)
+    cap.release()
+    lab_dist = round(float(np.linalg.norm(cal.us_lab - cal.opp_lab)), 1) if (cal.us_lab is not None and cal.opp_lab is not None) else 0.0
+    map_status = "SKIPPED"
     if auto_learn and os.path.exists("models/rugby_pitch_keypoints.pt"):
+        _cb(0.75, "[4/5] Running mAP50-gated landmark learning...")
         build_balanced_multimatch_dataset(target_per_match=120)
         m = YOLO("models/rugby_pitch_keypoints.pt")
         m.train(data="data/datasets/rugby_env_yolo/data.yaml", epochs=5, imgsz=640, project="runs/env_train", name="inc_learn", exist_ok=True)
         bpt = next((w for w in ["runs/env_train/inc_learn/weights/best.pt","runs/detect/runs/env_train/inc_learn/weights/best.pt"] if os.path.exists(w)), None)
         if bpt:
-            old_map = float(YOLO("models/rugby_pitch_keypoints.pt").val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50) if os.path.exists("models/rugby_pitch_keypoints.pt") else 0.0
+            old_map = float(YOLO("models/rugby_pitch_keypoints.pt").val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50)
             new_map = float(YOLO(bpt).val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50)
-            if new_map >= old_map - 0.005: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt")
-    return {"match_id": mid, "video_path": out_mp4}
+            if new_map >= old_map - 0.005: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt"); map_status = f"PROMOTED ({old_map:.3f}->{new_map:.3f})"
+            else: map_status = f"KEPT_BASELINE ({new_map:.3f}<{old_map:.3f})"
+    _cb(0.92, "[5/5] Saving Match Bundle & updating Master Catalog...")
+    meta = {"match_id": mid, "our_team": our_team, "opp_team": opp_team, "fixture_label": flab, "video_path": bundle_mp4, "us_lab": cal.us_lab.tolist() if cal.us_lab is not None else None, "opp_lab": cal.opp_lab.tolist() if cal.opp_lab is not None else None, "lab_dist": lab_dist, "vtt_cues": vtt_count, "map50_status": map_status, "duration_min": round((tot_f / max(1.0, fps)) / 60.0, 1)}
+    open(f"{bdir}/calibration.json", "w", encoding="utf-8").write(json.dumps(meta, indent=2))
+    cat = load_match_catalog()
+    title = f"{our_team} vs {opp_team} - {flab} [MASTERED | LAB={lab_dist}]"
+    row = pd.DataFrame([{"match_id":mid,"title":title,"fixture_label":flab,"our_team":our_team,"opp_team":opp_team,"video_path":bundle_mp4,"us_kit":"Auto (Team Official Kit)","opp_kit":"Auto (Team Official Kit)","lab_dist":lab_dist,"vtt_cues":vtt_count,"map50_status":map_status,"tracks_path":f"{bdir}/tracks.parquet","events_path":f"{bdir}/events.parquet"}])
+    cat = pd.concat([cat[cat["match_id"] != mid], row], ignore_index=True)
+    cat.to_parquet(CATALOG_PATH, index=False)
+    _cb(1.0, f"Complete! Saved {title}")
+    return meta

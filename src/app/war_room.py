@@ -48,77 +48,79 @@ st.markdown("""
   </div>
 </div>
 """, unsafe_allow_html=True)
-with st.expander("Match Context, Kit Calibration and Referee Profile (Click to Configure)", expanded=False):
-    c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
-    t_us = c1.selectbox("Our XV:", teams, index=ih, key="t_us")
-    t_opp = c2.selectbox("Opponent XV:", teams, index=ia, key="t_opp")
-    kit_opts = ("Auto (Team Official Kit)", "Green / White", "Red / Crimson", "Blue / Navy", "White", "Gold / Yellow", "Black")
-    us_kit_ov = c3.selectbox(f"{t_us} Kit:", kit_opts, key="uk_ov")
-    opp_kit_ov = c4.selectbox(f"{t_opp} Kit:", kit_opts, key="ok_ov")
-    env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
-    ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
-
-us_23, opp_23 = eng.build_team_23(t_us, env_mode, 6), eng.build_team_23(t_opp, env_mode, 6)
-us_gnn, opp_gnn = eng.score_xv_gnn(us_23), eng.score_xv_gnn(opp_23)
-loophole = eng.find_opponent_loophole(opp_23)
-star_b = us_23.iloc[8:15].sort_values(by="open_play_xPA_per80", ascending=False).iloc[0]["player_name"]
-u_row, o_row = eng.dna[eng.dna["team"] == t_us].iloc[0], eng.dna[eng.dna["team"] == t_opp].iloc[0]
-ref_eval = RefereeBiasSimulator().evaluate(ref_mode, float(u_row["dna_penalties_conceded"]))
-elo_gap = dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_us, 1500.0) - dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_opp, 1500.0)
-
-tracks_df = pd.read_parquet("data/processed/tactical_match_telemetry.parquet") if os.path.exists("data/processed/tactical_match_telemetry.parquet") else pd.DataFrame()
-events_df = pd.read_parquet("data/processed/tactical_match_events.parquet") if os.path.exists("data/processed/tactical_match_events.parquet") else pd.DataFrame()
-brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
-
 cat_df = load_match_catalog()
 is_admin = (str(st.query_params.get("admin", "0")) == "1") or (st.session_state.get("admin_pin", "") == "2026")
 with st.sidebar:
     st.markdown("**System Role**")
-    if not is_admin:
-        st.text_input("Admin Key (Optional):", type="password", key="admin_pin")
-    else:
-        st.success("Admin Ingestion Mode Active")
+    if not is_admin: st.text_input("Admin Key (Optional):", type="password", key="admin_pin")
+    else: st.success("Admin Ingestion & Learning Active")
 if is_admin:
     with st.expander("[ADMIN] Ingest New Match (YouTube URL or .mp4) & Continuous Learning", expanded=True):
-        u1, u2, u3, u4 = st.columns((1.8, 0.9, 0.9, 1.0))
-        new_url = u1.text_input("YouTube Match Link or Local .mp4:", "", key="yt_in")
-        in_us = u2.selectbox("Home / Our XV:", teams, index=ih, key="in_us")
-        in_opp = u3.selectbox("Away / Opp XV:", teams, index=ia, key="in_opp")
-        u4.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-        if u4.button("Ingest and Learn Match", width="stretch") and new_url.strip():
-            with st.spinner("Downloading Match, Extracting Kickoff/Halftime & Updating Model..."):
-                ingest_match_source(new_url.strip(), in_us, in_opp, auto_learn=True)
+        u1, u2, u3, u4, u5 = st.columns((1.5, 0.85, 0.85, 1.0, 0.95))
+        new_url = u1.text_input("YouTube URL or Local .mp4:", "", key="yt_in")
+        in_us = u2.selectbox("Home XV:", teams, index=ih, key="in_us")
+        in_opp = u3.selectbox("Away XV:", teams, index=ia, key="in_opp")
+        in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1", key="in_ed")
+        u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+        if u5.button("Ingest & Learn", width="stretch") and new_url.strip():
+            p_adm = st.progress(0.0, text="Starting 5-stage match ingestion...")
+            meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=lambda pct, msg: p_adm.progress(pct, text=msg))
+            st.session_state["last_ingested"] = meta_out
             st.rerun()
-sel_mid = st.selectbox("Active Match Bundle (Unique Match ID):", cat_df["title"].tolist(), key="sel_mid")
+        if "last_ingested" in st.session_state:
+            li = st.session_state["last_ingested"]
+            st.success(f"Learned & Saved: {li['our_team']} vs {li['opp_team']} ({li['fixture_label']}) | ID={li['match_id']} | LAB Δ={li['lab_dist']} | VTT Cues={li['vtt_cues']} | YOLO={li['map50_status']} | Active={li['duration_min']}m")
+sel_mid = st.selectbox("Active Mastered Match Bundle:", cat_df["title"].tolist(), key="sel_mid")
 m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
+m_us = str(m_row["our_team"]) if str(m_row["our_team"]) in teams else teams[ih]
+m_opp = str(m_row["opp_team"]) if str(m_row["opp_team"]) in teams else teams[ia]
+with st.expander("Match Context, Kit Calibration & Referee Profile (Auto-Synced to Bundle)", expanded=False):
+    c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
+    t_us = c1.selectbox("Our XV:", teams, index=teams.index(m_us), key=f"t_us_{m_row['match_id']}")
+    t_opp = c2.selectbox("Opponent XV:", teams, index=teams.index(m_opp), key=f"t_opp_{m_row['match_id']}")
+    kit_opts = ("Auto (Team Official Kit)", "Green / White", "Red / Crimson", "Blue / Navy", "White", "Gold / Yellow", "Black")
+    us_kit_ov = c3.selectbox(f"{t_us} Kit:", kit_opts, key=f"uk_{m_row['match_id']}")
+    opp_kit_ov = c4.selectbox(f"{t_opp} Kit:", kit_opts, key=f"ok_{m_row['match_id']}")
+    env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
+    ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
+us_23, opp_23 = eng.build_team_23(t_us, env_mode, 6), eng.build_team_23(t_opp, env_mode, 6)
+us_gnn, opp_gnn = eng.score_xv_gnn(us_23), eng.score_xv_gnn(opp_23)
+loophole = eng.find_opponent_loophole(opp_23)
+star_b = us_23.iloc[8:15].sort_values(by="open_play_xPA_per80", ascending=False).iloc[0]['player_name']
+u_row, o_row = eng.dna[eng.dna["team"] == t_us].iloc[0], eng.dna[eng.dna["team"] == t_opp].iloc[0]
+ref_eval = RefereeBiasSimulator().evaluate(ref_mode, float(u_row["dna_penalties_conceded"]))
+elo_gap = dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_us, 1500.0) - dict(zip(eng.elo["team"], eng.elo["current_elo"])).get(t_opp, 1500.0)
+t_p, e_p = str(m_row["tracks_path"]), str(m_row["events_path"])
+tracks_df = pd.read_parquet(t_p) if os.path.exists(t_p) else pd.DataFrame()
+events_df = pd.read_parquet(e_p) if os.path.exists(e_p) else pd.DataFrame()
+brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
 saved_default = str(m_row["video_path"])
-blocks_10m = {
-    "2nd-Half Comeback Surge (47:50–48:40)": (47.83, 48.67),
-    "Block 1: 00–10m (Opening Blitz)": (0.0, 10.0),
-    "Block 2: 10–20m (1st Quarter Structure)": (10.0, 20.0),
-    "Block 3: 20–30m (2nd Quarter Attrition)": (20.0, 30.0),
-    "Block 4: 30–40m (Half-Time Surge)": (30.0, 40.0),
-    "Block 5: 40–50m (2nd-Half Kickoff & Surge)": (40.0, 50.0),
-    "Block 6: 50–60m (GNN Finisher Window)": (50.0, 60.0),
-    "Block 7: 60–70m (Championship Quarter)": (60.0, 70.0),
-    "Block 8: 70–80m (Endgame Red Zone)": (70.0, 80.0),
-}
-b1, b2, b3 = st.columns((1.5, 1.6, 1.1))
-local_p = b1.text_input("Match Film Path (Any Match .mp4):", saved_default, key="loc_p7")
-sel_blk = b2.selectbox("10-Minute Match Quarter / Tactical Window:", list(blocks_10m.keys()), key="blk_10")
+blocks_10m = {"2nd-Half Comeback Surge (47:50-48:40)": (47.83, 48.67), "Block 1: 00-10m (Opening Blitz)": (0.0, 10.0), "Block 2: 10-20m (1st Quarter Structure)": (10.0, 20.0), "Block 3: 20-30m (2nd Quarter Attrition)": (20.0, 30.0), "Block 4: 30-40m (Half-Time Surge)": (30.0, 40.0), "Block 5: 40-50m (2nd-Half Kickoff & Surge)": (40.0, 50.0), "Block 6: 50-60m (GNN Finisher Window)": (50.0, 60.0), "Block 7: 60-70m (Championship Quarter)": (60.0, 70.0), "Block 8: 70-80m (Endgame Red Zone)": (70.0, 80.0)}
+if is_admin:
+    b1, b2, b3 = st.columns((1.5, 1.6, 1.1))
+    local_p = b1.text_input("Match Film Path (.mp4):", saved_default, key=f"loc_{m_row['match_id']}")
+    sel_blk = b2.selectbox("10-Minute Tactical Window:", list(blocks_10m.keys()), key="blk_10")
+    b3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+    btn_run = b3.button("Analyze & Sync 10-Min Block", width="stretch", key="btn_blk")
+else:
+    local_p = saved_default
+    b2, b3 = st.columns((2.5, 1.1))
+    sel_blk = b2.selectbox("10-Minute Tactical Window:", list(blocks_10m.keys()), key="blk_10")
+    b3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+    btn_run = b3.button("Analyze & Sync 10-Min Block", width="stretch", key="btn_blk")
 s_min, e_min = blocks_10m[sel_blk]
-b3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-if b3.button("Analyze & Sync 10-Min Block", width="stretch", key="btn_blk"):
-    with st.status(f"Processing {sel_blk} — Reviewing Pre-Match Executive Intelligence...", expanded=True):
+if btn_run:
+    with st.status(f"Processing {sel_blk} ({t_us} vs {t_opp})...", expanded=True):
         st.info(f"**PRE-MATCH BRIEFING ({t_us} vs {t_opp}):** Baseline `{brief['base_margin']:+.1f} pts` -> Target **`#{loophole['jersey_num']} {loophole['player_name']}`** (`{loophole['channel']}`) | Opp Lineout `{o_row['dna_lineout_win_pct']*100:.1f}%`")
         pbar = st.progress(0.0, text=f"Running Kit-Aware CV & Bayesian Field Triangulation on {sel_blk}...")
-    vis_eng.analyze_match_window(local_p, t_us, t_opp, us_kit_ov, opp_kit_ov, float(o_row["dna_lineout_win_pct"]), float(u_row["dna_passes"]), star_b, sample_fps=4.0, start_sec=s_min * 60.0, end_sec=e_min * 60.0, render_preview=True, progress_cb=lambda pct, msg: pbar.progress(pct, text=msg))
+    res_w = vis_eng.analyze_match_window(local_p, t_us, t_opp, us_kit_ov, opp_kit_ov, float(o_row['dna_lineout_win_pct']), float(u_row["dna_passes"]), star_b, sample_fps=4.0, start_sec=s_min * 60.0, end_sec=e_min * 60.0, render_preview=True, progress_cb=lambda pct, msg: pbar.progress(pct, text=msg))
+    os.makedirs(os.path.dirname(t_p), exist_ok=True)
+    res_w["tracks"].to_parquet(t_p, index=False); res_w["events"].to_parquet(e_p, index=False)
     st.rerun()
-
 win_tracks = tracks_df[(tracks_df["time_sec"] >= s_min * 60.0) & (tracks_df["time_sec"] <= e_min * 60.0)] if len(tracks_df) > 0 else pd.DataFrame()
 win_events = events_df[(events_df["time_sec"] >= s_min * 60.0) & (events_df["time_sec"] <= e_min * 60.0)] if len(events_df) > 0 else pd.DataFrame()
-fp, ep, uk, ok, edf, v_url = render_unified_tactical_stage(win_tracks, win_events, s_min * 60.0, t_us, t_opp, us_kit_ov, opp_kit_ov, loophole, float(o_row["dna_lineout_win_pct"]), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], star_b, brief["base_margin"])
-render_unified_js(fp, ep, uk, ok, edf, t_us, t_opp, loophole, float(o_row["dna_lineout_win_pct"]), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], v_url, star_b, brief["base_margin"])
+fp, ep, uk, ok, edf, v_url = render_unified_tactical_stage(win_tracks, win_events, s_min * 60.0, t_us, t_opp, us_kit_ov, opp_kit_ov, loophole, float(o_row['dna_lineout_win_pct']), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], star_b, brief['base_margin'])
+render_unified_js(fp, ep, uk, ok, edf, t_us, t_opp, loophole, float(o_row['dna_lineout_win_pct']), float(ref_eval["jackal_window_sec"]), brief["margin_gain"], v_url, star_b, brief['base_margin'])
 st.divider()
 st.markdown("#### STAGE 3: CLOSED-LOOP COUNTERFACTUAL WARGAMER & UCB1 SELF-LEARNING INTELLIGENCE")
 col_cf, col_ucb = st.columns((1.05, 1.15))
