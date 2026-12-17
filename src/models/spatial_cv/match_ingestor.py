@@ -88,5 +88,8 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto
         m = YOLO("models/rugby_pitch_keypoints.pt")
         m.train(data="data/datasets/rugby_env_yolo/data.yaml", epochs=5, imgsz=640, project="runs/env_train", name="inc_learn", exist_ok=True)
         bpt = next((w for w in ["runs/env_train/inc_learn/weights/best.pt","runs/detect/runs/env_train/inc_learn/weights/best.pt"] if os.path.exists(w)), None)
-        if bpt: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt")
+        if bpt:
+            old_map = float(YOLO("models/rugby_pitch_keypoints.pt").val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50) if os.path.exists("models/rugby_pitch_keypoints.pt") else 0.0
+            new_map = float(YOLO(bpt).val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50)
+            if new_map >= old_map - 0.005: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt")
     return {"match_id": mid, "video_path": out_mp4}

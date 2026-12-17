@@ -20,9 +20,11 @@ class RoboflowPitchKeypointDetector:
             if "goal" in lbl or "post" in lbl:
                 goal_side = 1 if b[0] > 0.5 else -1
                 zone_tag = "RIGHT 22M / TRY ZONE" if goal_side == 1 else "LEFT 22M / TRY ZONE"
-                cam_x = 0.72 * cam_x + 0.28 * (88.0 if goal_side == 1 else 12.0)
+                est_gx = (88.0 if goal_side == 1 else 12.0) + (0.5 - float(b[0])) * 28.0
+                cam_x = 0.75 * cam_x + 0.25 * float(np.clip(est_gx, 6.0, 94.0))
             elif "half" in lbl or "50" in lbl:
-                cam_x, zone_tag = 0.78 * cam_x + 0.22 * 50.0, "HALFWAY_10M_ZONE"
+                est_50 = 50.0 + (0.5 - float(b[0])) * 32.0
+                cam_x, zone_tag = 0.80 * cam_x + 0.20 * float(np.clip(est_50, 20.0, 80.0)), "HALFWAY_10M_ZONE"
             elif "banner" in lbl or "board" in lbl:
                 homog_meta["banner_vis"], homog_meta["banner_h"] = True, round(float(b[3]), 4)
         homog_meta["landmark_src"] = "ROBOFLOW_PT"
