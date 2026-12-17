@@ -4,7 +4,7 @@ from faster_whisper import WhisperModel
 from src.models.wargaming_marl.live_match_theatre import LiveMatchTheatreEngine
 
 CONSISTENCY_PATH = "data/processed/player_consistency_ledger.parquet"
-ACTION_RULES = [("TRY_SCORED",["try","scores","dotted down"]),("SANCTION_CARD",["penalty","yellow card","red card","high tackle","not releasing","offside"]),("HANDLING_ERROR",["knock-on","knock on","forward pass","dropped","spilled"]),("RUCK_TURNOVER",["turnover","jackal","steal","ruck","breakdown"]),("LINEOUT_EVENT",["lineout","throw","maul"]),("SCRUM_EVENT",["scrum","front row","feed"]),("KICK_50_22",["50:22","50 22","kick","box kick","up and under","garryowen"]),("CARRY_BREAK",["linebreak","line break","beats","steps","carry","offload","bursts"])]
+ACTION_RULES = [("TRY_SCORED",["\btry\b","\btries\b","dotted down","over the line"]),("SANCTION_CARD",["penalty","yellow card","red card","high tackle","not releasing","offside"]),("HANDLING_ERROR",["knock-on","knock on","forward pass","dropped","spilled"]),("RUCK_TURNOVER",["turnover","jackal","steal","ruck","breakdown"]),("LINEOUT_EVENT",["lineout","line-out","throw in","maul"]),("SCRUM_EVENT",["scrum","front row","scrum feed"]),("KICK_50_22",["50:22","50 22"]),("TERRITORIAL_KICK",["box kick","up and under","garryowen","kicks","kick"]),("CARRY_BREAK",["linebreak","line break","beats","steps","carry","offload","bursts"])]
 
 def default_roster_lines(team: str) -> list:
     df = LiveMatchTheatreEngine().build_team_23(team, "Standard Home", 6)
@@ -50,7 +50,7 @@ def _match_player(text: str, roster_map: dict) -> tuple:
     for w in words:
         wl = w.lower()
         if wl in roster_map: return roster_map[wl]
-        hit = difflib.get_close_matches(wl, surnames, n=1, cutoff=0.84)
+        hit = difflib.get_close_matches(wl, surnames, n=1, cutoff=0.76)
         if hit: return roster_map[hit[0]]
     return None, 0, "Unattributed"
 
@@ -77,7 +77,7 @@ def transcribe_and_triangulate_match(video_path: str, bdir: str, mid: str, our_t
         tl = txt.lower()
         act = "OPEN_COMMENTARY"
         for a_lbl, kws in ACTION_RULES:
-            if any(k in tl for k in kws): act = a_lbl; break
+            if any((re.search(k, tl) if k.startswith(chr(92)) else (k in tl)) for k in kws): act = a_lbl; break
         tm, jn, pn = _match_player(txt, roster_map)
         if act != "OPEN_COMMENTARY" or pn != "Unattributed":
             ledger.append({"match_id": mid, "time_sec": round(0.5*(s.start+s.end), 2), "start_sec": round(s.start, 2), "end_sec": round(s.end, 2), "team": tm or "Unknown", "jersey_num": jn, "player_name": pn, "action_type": act, "raw_text": txt[:180]})
