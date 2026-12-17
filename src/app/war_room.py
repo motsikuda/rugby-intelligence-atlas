@@ -71,16 +71,24 @@ events_df = pd.read_parquet("data/processed/tactical_match_events.parquet") if o
 brief = generate_layered_intelligence_brief(t_us, t_opp, env_mode, ref_mode, us_23, opp_23, us_gnn, opp_gnn, elo_gap, u_row, o_row, loophole, ref_eval, tracks_df, events_df)
 
 cat_df = load_match_catalog()
-with st.expander("Ingest New Match (YouTube URL or .mp4) and Continuous Reservoir Learning", expanded=False):
-    u1, u2, u3, u4 = st.columns((1.8, 0.9, 0.9, 1.0))
-    new_url = u1.text_input("YouTube Match Link or Local .mp4:", "", key="yt_in")
-    in_us = u2.selectbox("Home / Our XV:", teams, index=ih, key="in_us")
-    in_opp = u3.selectbox("Away / Opp XV:", teams, index=ia, key="in_opp")
-    u4.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-    if u4.button("Ingest and Learn Match", width="stretch") and new_url.strip():
-        with st.spinner("Downloading Match, Extracting Landmarks and Updating Reservoir Model..."):
-            ingest_match_source(new_url.strip(), in_us, in_opp, auto_learn=True)
-        st.rerun()
+is_admin = (str(st.query_params.get("admin", "0")) == "1") or (st.session_state.get("admin_pin", "") == "2026")
+with st.sidebar:
+    st.markdown("**System Role**")
+    if not is_admin:
+        st.text_input("Admin Key (Optional):", type="password", key="admin_pin")
+    else:
+        st.success("Admin Ingestion Mode Active")
+if is_admin:
+    with st.expander("[ADMIN] Ingest New Match (YouTube URL or .mp4) & Continuous Learning", expanded=True):
+        u1, u2, u3, u4 = st.columns((1.8, 0.9, 0.9, 1.0))
+        new_url = u1.text_input("YouTube Match Link or Local .mp4:", "", key="yt_in")
+        in_us = u2.selectbox("Home / Our XV:", teams, index=ih, key="in_us")
+        in_opp = u3.selectbox("Away / Opp XV:", teams, index=ia, key="in_opp")
+        u4.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+        if u4.button("Ingest and Learn Match", width="stretch") and new_url.strip():
+            with st.spinner("Downloading Match, Extracting Kickoff/Halftime & Updating Model..."):
+                ingest_match_source(new_url.strip(), in_us, in_opp, auto_learn=True)
+            st.rerun()
 sel_mid = st.selectbox("Active Match Bundle (Unique Match ID):", cat_df["title"].tolist(), key="sel_mid")
 m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
 saved_default = str(m_row["video_path"])

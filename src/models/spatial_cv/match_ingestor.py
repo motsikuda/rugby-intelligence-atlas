@@ -27,12 +27,30 @@ def _trim_dead_time(mp4_path: str) -> str:
         g_rat = float(np.mean(cv2.inRange(hsv, np.array([28, 30, 30]), np.array([92, 255, 255])) > 0))
         if g_rat >= 0.26: active.append(fidx / fps)
     cap.release()
-    if len(active) < 4: return mp4_path
-    t0, t1 = max(0.0, active[0] - 10.0), min(tot / fps, active[-1] + 15.0)
-    if (t1 - t0) >= (tot / fps) * 0.92: return mp4_path
+    if len(active) < 6: return mp4_path
+    segs, s_cur, p_cur = [], active[0], active[0]
+    for ts in active[1:]:
+        if (ts - p_cur) > 360.0:
+            if (p_cur - s_cur) >= 180.0: segs.append((max(0.0, s_cur - 5.0), min(tot / fps, p_cur + 10.0)))
+            s_cur = ts
+        p_cur = ts
+    if (p_cur - s_cur) >= 180.0: segs.append((max(0.0, s_cur - 5.0), min(tot / fps, p_cur + 10.0)))
+    if not segs: return mp4_path
     trimmed = mp4_path.replace(".mp4", "_active.mp4")
     ff = imageio_ffmpeg.get_ffmpeg_exe()
-    subprocess.run([ff, "-y", "-ss", f"{t0:.1f}", "-to", f"{t1:.1f}", "-i", mp4_path, "-c", "copy", trimmed], check=False)
+    if len(segs) == 1:
+        t0, t1 = segs[0]
+        if (t1 - t0) >= (tot / fps) * 0.92: return mp4_path
+        subprocess.run([ff, "-y", "-ss", f"{t0:.1f}", "-to", f"{t1:.1f}", "-i", mp4_path, "-c", "copy", trimmed], check=False)
+    else:
+        parts, lst = [], mp4_path.replace(".mp4", "_parts.txt")
+        for idx_s, (t0, t1) in enumerate(segs[:2]):
+            pt = mp4_path.replace(".mp4", f"_h{idx_s+1}.mp4")
+            subprocess.run([ff, "-y", "-ss", f"{t0:.1f}", "-to", f"{t1:.1f}", "-i", mp4_path, "-c", "copy", pt], check=False)
+            if os.path.exists(pt): parts.append(pt)
+        if len(parts) == 2:
+            open(lst, "w").write(chr(10).join([f"file '{os.path.abspath(x)}'" for x in parts]))
+            subprocess.run([ff, "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", trimmed], check=False)
     return trimmed if os.path.exists(trimmed) and os.path.getsize(trimmed) > 100000 else mp4_path
 
 def _parse_vtt_cues(vtt_glob: str, mid: str):
