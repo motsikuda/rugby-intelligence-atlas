@@ -199,7 +199,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield");
           const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25;
   """ + """
-        const prevF = frames[Math.max(0, frames.index(cur) - 6)] || cur;
+        const prevF = frames[Math.max(0, frames.indexOf(cur) - 6)] || cur;
         const dXgv = ((cur.xgv || 0) - (prevF.xgv || 0));
         const momArc = dXgv > 0.12 ? `accelerating (+${dXgv.toFixed(2)} xGV surge over last phase)` : (dXgv < -0.12 ? `stalling (${dXgv.toFixed(2)} xGV drop under pressure)` : `holding steady (${(cur.xgv||0).toFixed(2)} xGV)`);
         const ctrlPct = (cur.pc && cur.pc.our_control_pct) ? cur.pc.our_control_pct : 50;
