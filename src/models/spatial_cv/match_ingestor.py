@@ -3,7 +3,7 @@ import numpy as np, pandas as pd
 from ultralytics import YOLO
 from src.models.spatial_cv.multi_match_dataset_builder import build_balanced_multimatch_dataset
 from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
-from src.models.spatial_cv.team_kit_and_memory import resolve_team_kits
+from src.models.spatial_cv.team_kit_and_memory import get_team_kit
 
 CATALOG_PATH = "data/processed/match_catalog.parquet"
 
@@ -102,7 +102,7 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixt
     if os.path.abspath(out_mp4) != os.path.abspath(bundle_mp4): shutil.copy(out_mp4, bundle_mp4)
     _cb(0.55, f"[3/5] Calibrating CIE-LAB kits & stadium horizon...")
     cal = StadiumEnvironmentCalibrator()
-    us_kit, opp_kit = resolve_team_kits(our_team, opp_team)
+    us_kit, opp_kit = get_team_kit(our_team), get_team_kit(opp_team)
     cap = cv2.VideoCapture(bundle_mp4)
     tot_f, fps = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0), cap.get(cv2.CAP_PROP_FPS) or 25.0
     if tot_f > 0 and os.path.exists("yolov8n.pt"): cal.calibrate_from_video(cap, 0, min(tot_f, int(fps * 300)), YOLO("yolov8n.pt"), us_kit, opp_kit)
