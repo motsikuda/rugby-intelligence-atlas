@@ -38,7 +38,7 @@ def render_unified_tactical_stage(
                 "dir": int(r0.get("attack_dir", 1)), "bx": bx, "by": by,
                 "tkl": int(r0.get("tackles", 0)), "lb": int(r0.get("linebreaks", 0)),
                 "fat": float(r0.get("fatigue", 0.0)), "tp": int(r0.get("try_prob", 15)),
-                "tch": str(r0.get("top_ch", "10-12 Seam")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "pc": compute_pitch_control_field([(0,p["side"],p["x"],p["y"],p.get("spd",2.0)) for p in players], bx, by), "atk_plan": sp_eng.design_set_piece_play(st_name, "Maul" if "MAUL" in st_name or "LINEOUT" in st_name else "Backline", opp_lineout_pct*100.0), "def_plan": def_plan, "players": players
+                "tch": str(r0.get("top_ch", "10-12 Seam")), "nlp_player": str(r0.get("nlp_player", star_runner)), "nlp_quote": str(r0.get("nlp_quote", "")), "law": str(r0.get("law_rule", "LAW 15 GAINLINE")), "conf": float(r0.get("calib_conf", 0.5)), "ev_st": str(r0.get("evidence_state", "INFERRED")), "ovl": int(r0.get("local_overload", 0)), "xgv": float(r0.get("xgv", 0.0)), "pc": compute_pitch_control_field([(0,p["side"],p["x"],p["y"],p.get("spd",2.0)) for p in players], bx, by), "atk_plan": sp_eng.design_set_piece_play(st_name, "Maul" if "MAUL" in st_name or "LINEOUT" in st_name else "Backline", opp_lineout_pct*100.0), "def_plan": def_plan, "players": players
             })
     frames_payload.sort(key=lambda d: d["t"])
 
@@ -106,7 +106,7 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
       const vid = document.getElementById("master-vid"), wrap = document.getElementById("pitch-wrap"), canvas = document.getElementById("stadium-canvas"), ctx = canvas.getContext("2d");
       const spk = document.getElementById("xgv-spark"), sctx = spk.getContext("2d");
       const txtSit = document.getElementById("txt-sit"), txtAct = document.getElementById("txt-act"), boxSit = document.getElementById("box-sit"), boxAct = document.getElementById("box-act");
-      let showRoles = true, showSP = true, showVuln = true, lastBriefT = -10, lastExecT = -20, lastPoss = "", cachedActHtml = "", cachedSitHtml = "";
+      let showRoles = true, showSP = true, showVuln = true, lastBriefT = -10, lastExecT = -20, lastPoss = "", lastState = "", lastPlayer = "", cachedActHtml = "", cachedSitHtml = "";
 
       document.getElementById("tog-roles").onclick = (e) => {{ showRoles = !showRoles; e.target.style.background = showRoles ? "#f59e0b" : "#334155"; syncToVideo(); }};
       document.getElementById("tog-sp").onclick = (e) => {{ showSP = !showSP; e.target.style.background = showSP ? "#38bdf8" : "#334155"; syncToVideo(); }};
@@ -185,23 +185,35 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
         const liveMargin = (baseMargin + (activeEv ? marginGain : marginGain * 0.4)).toFixed(1);
         const winPct = Math.round(100 / (1 + Math.exp(-parseFloat(liveMargin) / 8.5)));
         boxSit.style.borderLeftColor = weAttack ? "#10b981" : "#f59e0b";
-        if (Math.abs(curT - lastExecT) >= 8.0 || cur.poss !== lastPoss || !cachedSitHtml) {{
+        const pName = (cur.nlp_player && cur.nlp_player !== "Unattributed") ? cur.nlp_player : starRunner;
+        const qHtml = cur.nlp_quote ? `<br><span style="color:#38bdf8;font-size:11px;">🎙️ NLP Cue: "${{cur.nlp_quote}}"</span>` : "";
+        if (Math.abs(curT - lastExecT) >= 4.0 || cur.poss !== lastPoss || cur.state !== lastState || !cachedSitHtml) {{
           lastExecT = curT;
-          const styleCall = (cur.fat > 35 || cur.bx > 75) ? "SPRINGBOK TIGHT-AXIS ATTRITION (Forward Pods + Maul)" : "ALL BLACKS HIGH-TEMPO WIDE SWITCH (Cutout + 50:22)";
-          cachedSitHtml = `<strong>[EXEC STRATEGY | ${{cur.clock}}] ${{cur.poss}}</strong> — <span style="color:#38bdf8;font-weight:700;">${{styleCall}}</span><br><span style="color:#94a3b8;font-size:11px;">Zone: <b>${{cur.zone}}</b> | Control: <b>${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%</b> | xGV: <b>${{cur.xgv ?? 0}}</b> | Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>`;
+          const phTitle = cur.state.replace(/_/g, " ");
+          cachedSitHtml = `<strong>[LIVE STATE | ${{cur.clock}}] ${{cur.poss}}</strong> — <span style="color:#38bdf8;font-weight:700;">${{phTitle}}</span><br><span style="color:#94a3b8;font-size:11px;">Zone: <b>${{cur.zone}}</b> | Control: <b>${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%</b> | xGV: <b>${{cur.xgv ?? 0}}</b> | Win Prob: <b style="color:#10b981;">${{winPct}}%</b></span>${{qHtml}}`;
         }}
         txtSit.innerHTML = cachedSitHtml;
-        if (Math.abs(curT - lastBriefT) >= 3.5 || cur.poss !== lastPoss || !cachedActHtml) {{
-          lastBriefT = curT; lastPoss = cur.poss;
-          if (weAttack) {{
-          const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield"); const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68, trials:14}};
-          boxAct.style.borderLeftColor = "#10b981";
-          const rawCy = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const cyM = Math.max(8, Math.min(62, cur.by + Math.max(-18, Math.min(18, rawCy - cur.by)))); const lane = cyM < 23 ? "Left Wing Corridor" : (cyM > 47 ? "Right Wing Corridor" : cur.tch); const fatCue = (cur.fat > 35) ? "Fatigue >35%: 1-out tight pods + 50:22 relief" : "Fresh pack: high-tempo switch into " + lane; const lawCue = zTag === "Red_Zone" ? "Law 16.8 (2026 Maul Wrong-Side)" : (zTag === "Midfield" ? "Law 18.8 (Nov 2026 50:22)" : "Law 15.17 (5s Use-It)"); const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25; cachedActHtml = `<span style="color:#10b981;font-weight:700;">AI REASONER [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Tempo/Pack:</span> ${{fatCue}} | <span style="color:#38bdf8;">● Target:</span> <b>${{starRunner}}</b> via <b>${{lane}}</b> (${{lawCue}})`;
-        }} else {{
-          const dp = cur.def_plan || {{formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"}};
-          boxAct.style.borderLeftColor = "#ef4444";
-          cachedActHtml = `<span style="color:#fca5a5;font-weight:700;">AI REASONER [DEFENSE - ${{dp.formation}}]:</span><br><span style="color:#fbbf24;">● ${{dp.fwd_cue}}</span><br><span style="color:#38bdf8;">● ${{dp.back_cue}}</span>`;
-        }}
+        if (Math.abs(curT - lastBriefT) >= 2.5 || cur.poss !== lastPoss || cur.state !== lastState || pName !== lastPlayer || !cachedActHtml) {{
+          lastBriefT = curT; lastPoss = cur.poss; lastState = cur.state; lastPlayer = pName;
+          const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield");
+          const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25;
+          if (cur.state === "LINEOUT_CONTEST") {{
+            boxAct.style.borderLeftColor = "#38bdf8";
+            cachedActHtml = `<span style="color:#38bdf8;font-weight:700;">AI REASONER [LINEOUT SET-PIECE | ${{zTag.toUpperCase()}}]:</span><br><span style="color:#fbbf24;">● Set-Piece Call:</span> ${{weAttack ? "6-Man Front/Tail Pod -> Maul Drive or #10-#12 Strike" : "Mirror Front Jumper + Contest Tail Ball (Law 18.8)"}} | <span style="color:#10b981;">● Active Player:</span> <b>${{pName}}</b>`;
+          }} else if (cur.state === "SCRUM_PLATFORM") {{
+            boxAct.style.borderLeftColor = "#f59e0b";
+            cachedActHtml = `<span style="color:#fbbf24;font-weight:700;">AI REASONER [SCRUM PLATFORM | ${{zTag.toUpperCase()}}]:</span><br><span style="color:#38bdf8;">● Set-Piece Call:</span> ${{weAttack ? "#8 Base Pick & Blindside 9-14 Overload" : "Square Front-Row Bind + #7/#9 Drift Press"}} | <span style="color:#10b981;">● Active Player:</span> <b>${{pName}}</b>`;
+          }} else if (weAttack) {{
+            const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68}};
+            boxAct.style.borderLeftColor = "#10b981";
+            const rawCy = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const cyM = Math.max(8, Math.min(62, cur.by + Math.max(-18, Math.min(18, rawCy - cur.by)))); const lane = cyM < 23 ? "Left Wing Corridor" : (cyM > 47 ? "Right Wing Corridor" : cur.tch);
+            const fatCue = (cur.fat > 35) ? "Fatigue >35%: tight forward pods + 50:22 relief" : "Fresh pack: high-tempo switch into " + lane;
+            cachedActHtml = `<span style="color:#10b981;font-weight:700;">AI REASONER [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Tempo/Pack:</span> ${{fatCue}} | <span style="color:#38bdf8;">● Active Focus:</span> <b>${{pName}}</b> via <b>${{lane}}</b>`;
+          }} else {{
+            const dp = cur.def_plan || {{formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"}};
+            boxAct.style.borderLeftColor = "#ef4444";
+            cachedActHtml = `<span style="color:#fca5a5;font-weight:700;">AI REASONER [DEFENSE - ${{dp.formation}}]:</span><br><span style="color:#fbbf24;">● ${{dp.fwd_cue}}</span><br><span style="color:#38bdf8;">● ${{dp.back_cue}}</span> (Threat: <b>${{pName}}</b>)`;
+          }}
         }}
         txtAct.innerHTML = cachedActHtml;
         if (!vid.paused && !vid.ended) requestAnimationFrame(syncToVideo);

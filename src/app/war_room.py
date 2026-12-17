@@ -247,6 +247,14 @@ _ps_p, _ml_p = os.path.join(_bdir_s4, "player_stats.parquet"), os.path.join(_bdi
 if os.path.exists(_ps_p) or os.path.exists(_ml_p):
     st.divider()
     st.markdown("#### STAGE 5: MULTIMODAL NLP PLAYER ATTRIBUTION & CROSS-MATCH CONSISTENCY LEDGER")
+    _ps_df = pd.read_parquet(_ps_p) if os.path.exists(_ps_p) else pd.DataFrame()
+    _ml_df = pd.read_parquet(_ml_p) if os.path.exists(_ml_p) else pd.DataFrame()
+    _conc = round(float((tracks_df['nlp_quote'].astype(str).str.len() > 0).mean()*100.0), 1) if ('nlp_quote' in tracks_df.columns and len(tracks_df) > 0) else 0.0
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Attributed Players", len(_ps_df))
+    k2.metric("NLP Tactical Cues", len(_ml_df))
+    k3.metric("CV-NLP Frame Sync", f"{_conc}%")
+    k4.metric("Named Mentions", int(_ps_df['mentions'].sum()) if len(_ps_df) else 0)
     n1, n2 = st.columns(2)
     if os.path.exists(_ps_p): n1.dataframe(pd.read_parquet(_ps_p), width="stretch")
     if os.path.exists(_ml_p): n2.dataframe(pd.read_parquet(_ml_p).head(40), width="stretch")
