@@ -1,4 +1,4 @@
-import os, re, subprocess, sys, hashlib, cv2, shutil
+import os, re, glob, subprocess, sys, hashlib, cv2, shutil, imageio_ffmpeg
 import numpy as np, pandas as pd
 from ultralytics import YOLO
 from src.models.spatial_cv.multi_match_dataset_builder import build_balanced_multimatch_dataset
@@ -12,16 +12,56 @@ def load_match_catalog() -> pd.DataFrame:
     os.makedirs("data/processed", exist_ok=True); df.to_parquet(CATALOG_PATH, index=False)
     return df
 
+def _trim_dead_time(mp4_path: str) -> str:
+    cap = cv2.VideoCapture(mp4_path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+    tot = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    if tot < int(fps * 180): cap.release(); return mp4_path
+    step = max(1, int(fps * 15))
+    active = []
+    for fidx in range(0, tot, step):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, fidx)
+        ret, fr = cap.read()
+        if not ret: break
+        hsv = cv2.cvtColor(cv2.resize(fr, (320, 180)), cv2.COLOR_BGR2HSV)
+        g_rat = float(np.mean(cv2.inRange(hsv, np.array([28, 30, 30]), np.array([92, 255, 255])) > 0))
+        if g_rat >= 0.26: active.append(fidx / fps)
+    cap.release()
+    if len(active) < 4: return mp4_path
+    t0, t1 = max(0.0, active[0] - 10.0), min(tot / fps, active[-1] + 15.0)
+    if (t1 - t0) >= (tot / fps) * 0.92: return mp4_path
+    trimmed = mp4_path.replace(".mp4", "_active.mp4")
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    subprocess.run([ff, "-y", "-ss", f"{t0:.1f}", "-to", f"{t1:.1f}", "-i", mp4_path, "-c", "copy", trimmed], check=False)
+    return trimmed if os.path.exists(trimmed) and os.path.getsize(trimmed) > 100000 else mp4_path
+
+def _parse_vtt_cues(vtt_glob: str, mid: str):
+    files = glob.glob(vtt_glob)
+    if not files: return
+    txt = open(files[0], encoding="utf-8", errors="ignore").read()
+    kws = ["scrum","lineout","maul","50:22","try","penalty","ruck","turnover","kick"]
+    rows = []
+    for blk in txt.split("\n\n"):
+        m = re.search(r"(\d+:\d+:\d+\.\d+) -->", blk)
+        if m and any(k in blk.lower() for k in kws):
+            hit = [k for k in kws if k in blk.lower()][0]
+            rows.append({"match_id": mid, "ts": m.group(1), "cue": hit, "text": blk.splitlines()[-1][:140]})
+    if rows: pd.DataFrame(rows).to_parquet(f"data/processed/{mid}_cues.parquet", index=False)
+
 def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto_learn: bool = True) -> dict:
     os.makedirs("data/raw", exist_ok=True)
     uid = hashlib.md5(src_url_or_path.encode()).hexdigest()[:6]
     mid = f"{our_team[:3].upper()}_v_{opp_team[:3].upper()}_{uid}"
     out_mp4 = f"data/raw/{mid}.mp4"
     if src_url_or_path.startswith(("http://","https://")):
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp"], check=False)
-        subprocess.run([sys.executable, "-m", "yt_dlp", "-f", "best[height<=720][ext=mp4]/best[ext=mp4]", "-o", out_mp4, src_url_or_path], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-U", "-q", "yt-dlp"], check=False)
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=android,web", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
+        subprocess.run(cmd, check=True)
+        _parse_vtt_cues(f"data/raw/{mid}*.vtt", mid)
+        out_mp4 = _trim_dead_time(out_mp4)
     else:
-        out_mp4 = src_url_or_path
+        out_mp4 = _trim_dead_time(src_url_or_path)
     cat = load_match_catalog()
     row = pd.DataFrame([{"match_id":mid,"title":f"{our_team} vs {opp_team} ({mid})","our_team":our_team,"opp_team":opp_team,"video_path":out_mp4,"us_kit":"Auto (Team Official Kit)","opp_kit":"Auto (Team Official Kit)"}])
     cat = pd.concat([cat[cat["match_id"] != mid], row], ignore_index=True)
