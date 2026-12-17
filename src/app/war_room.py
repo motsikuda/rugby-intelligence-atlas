@@ -3,7 +3,8 @@ sys.path.append(os.path.abspath("."))
 import joblib, numpy as np, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 from src.laws_neuro_symbolic.law_rag_and_ref import WorldRugbyLawRAG, RefereeBiasSimulator
 from src.models.spatial_cv.kit_aware_vision import KitAwareVisionEngine
-from src.models.spatial_cv.match_ingestor import load_match_catalog, ingest_match_source
+from src.models.spatial_cv.match_ingestor import load_match_catalog, ingest_match_source, remaster_existing_bundle_nlp
+from src.models.spatial_cv.rugby_nlp_triangulator import fetch_online_matchday_rosters, default_roster_lines
 from src.models.spatial_cv.team_kit_and_memory import TacticalExperienceBank
 from src.models.spatial_cv.set_piece_and_kicking_chess import SetPieceAndKickingEngine
 from src.models.wargaming_marl.live_match_theatre import LiveMatchTheatreEngine
@@ -72,6 +73,9 @@ if is_admin:
             in_opp = u3.selectbox("Away XV:", teams, index=ia)
             in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1")
             u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            r1, r2 = st.columns(2)
+            our_r_in = r1.text_area("Home Matchday 23 (#1-#23):", NL.join(default_roster_lines(in_us)), height=110)
+            opp_r_in = r2.text_area("Away Matchday 23 (#1-#23):", NL.join(default_roster_lines(in_opp)), height=110)
             sub_ing = u5.form_submit_button("Ingest & Learn", width="stretch")
         if sub_ing and new_url.strip():
             with st.status("Running 5-Stage Match Ingestion & Calibration...", expanded=True) as adm_st:
@@ -79,11 +83,17 @@ if is_admin:
                 def _adm_cb(pct, msg):
                     p_adm.progress(pct, text=msg)
                     st.write(msg)
-                meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=_adm_cb)
+                meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=_adm_cb, our_roster_txt=our_r_in, opp_roster_txt=opp_r_in)
                 adm_st.update(label="Match Mastered & Saved to Catalog!", state="complete")
             st.session_state["last_ingested"] = meta_out
             cat_df = load_match_catalog()
             st.session_state["sel_mid"] = cat_df[cat_df["match_id"] == meta_out["match_id"]].iloc[0]["title"]
+            st.rerun()
+        if st.button("Re-Master Roster & Whisper NLP on Active Bundle (No Re-Download)", key="btn_remaster_nlp"):
+            with st.status("Transcribing & Triangulating Active Match Audio...", expanded=True):
+                _p_rm = st.progress(0.1, text="Running roster-biased Whisper ASR...")
+                _nr = remaster_existing_bundle_nlp(str(m_row['match_id']), our_r_in, opp_r_in, progress_cb=lambda pc, ms: _p_rm.progress(pc, text=ms))
+            st.success(f"NLP Triangulation Complete: {_nr['ledger_events']} tactical cues, {_nr['attributed_players']} players attributed!")
             st.rerun()
         if "last_ingested" in st.session_state:
             li = st.session_state["last_ingested"]
@@ -102,6 +112,13 @@ with st.expander("Match Context, Kit Calibration & Referee Profile (Auto-Synced 
     env_mode = c5.selectbox("Conditions:", ("Hostile Away", "High-Wind Storm", "Knockout Chaos", "Standard Home"), key="t_env")
     ref_mode = c6.selectbox("Referee Profile:", list(RefereeBiasSimulator.PROFILES.keys()), key="t_ref")
 us_23, opp_23 = eng.build_team_23(t_us, env_mode, 6), eng.build_team_23(t_opp, env_mode, 6)
+_rj = os.path.join(os.path.dirname(str(m_row['tracks_path'])), "rosters.json")
+if os.path.exists(_rj):
+    import json as _rjs
+    _rd = _rjs.loads(open(_rj, encoding="utf-8").read())
+    for _df_r, _rl in [(us_23, _rd.get("our_23", [])), (opp_23, _rd.get("opp_23", []))]:
+        _rm = {int(x['jersey_num']): str(x['player_name']) for x in _rl}
+        _df_r['player_name'] = _df_r['jersey_num'].map(lambda n: _rm.get(int(n), _df_r.loc[_df_r['jersey_num']==n, 'player_name'].iloc[0]))
 us_gnn, opp_gnn = eng.score_xv_gnn(us_23), eng.score_xv_gnn(opp_23)
 loophole = eng.find_opponent_loophole(opp_23)
 star_b = us_23.iloc[8:15].sort_values(by="open_play_xPA_per80", ascending=False).iloc[0]['player_name']
@@ -224,3 +241,13 @@ with d3:
     r1, r2 = st.columns(2)
     r1.dataframe(us_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)
     r2.dataframe(opp_23[["assigned_slot", "player_name", "open_play_xPA_per80", "missed_tackles_per80"]], width="stretch", height=240)
+
+
+_bdir_s4 = os.path.dirname(t_p)
+_ps_p, _ml_p = os.path.join(_bdir_s4, "player_stats.parquet"), os.path.join(_bdir_s4, "match_ledger.parquet")
+if os.path.exists(_ps_p) or os.path.exists(_ml_p):
+    st.divider()
+    st.markdown("#### STAGE 5: MULTIMODAL NLP PLAYER ATTRIBUTION & CROSS-MATCH CONSISTENCY LEDGER")
+    n1, n2 = st.columns(2)
+    if os.path.exists(_ps_p): n1.dataframe(pd.read_parquet(_ps_p), width="stretch")
+    if os.path.exists(_ml_p): n2.dataframe(pd.read_parquet(_ml_p).head(40), width="stretch")

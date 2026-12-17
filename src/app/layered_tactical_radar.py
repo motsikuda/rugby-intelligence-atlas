@@ -19,7 +19,7 @@ def render_unified_tactical_stage(
     sp_eng = SetPieceAndKickingEngine()
     arch_info = infer_opponent_archetype(win_tracks, win_events, pd.Series({"dna_lineout_win_pct": opp_lineout_pct}), t_opp)
 
-    frames_payload = []
+    frames_payload, last_valid_players = [], []
     base_t = float(win_tracks['clip_start_sec'].iloc[0]) if ('clip_start_sec' in win_tracks.columns and len(win_tracks) > 0) else float(start_sec)
     if len(win_tracks) > 0:
         for t_abs, grp in win_tracks.groupby("time_sec"):
@@ -27,7 +27,11 @@ def render_unified_tactical_stage(
             r0 = grp.iloc[0]
             bx, by, st_name = float(r0.get("ball_x_rts", r0.get("ball_x", 50.0))), float(r0.get("ball_y_rts", r0.get("ball_y", 35.0))), str(r0.get("state", "OPEN_PHASE_ATTACK"))
             def_plan = sp_eng.design_defensive_counter(st_name, bx, by, opp_lineout_pct)
-            players = [{"id": str(r.get("pos_label", r["track_id"])), "side": str(r["side"]), "x": float(r["x_m"]), "y": float(r["y_m"]), "spd": float(r["speed_mps"])} for _, r in grp.iterrows()]
+            raw_p = [{"id": str(r.get("pos_label", r["track_id"])), "side": str(r["side"]), "x": float(r["x_m"]), "y": float(r["y_m"]), "spd": float(r["speed_mps"])} for _, r in grp.iterrows()]
+            if st_name == "CLOSEUP_CUT" and last_valid_players: players = last_valid_players
+            else:
+                players = raw_p
+                if len(raw_p) >= 6: last_valid_players = raw_p
             frames_payload.append({
                 "t": rel_t, "clock": str(r0.get("clock", "00:00")), "state": st_name,
                 "zone": str(r0.get("zone_tag", "MIDFIELD")), "poss": str(r0.get("possession", f"{t_us} Attacking")),

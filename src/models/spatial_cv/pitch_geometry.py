@@ -73,9 +73,9 @@ def analyze_pitch_markings_and_flow(frame_bgr, prev_gray, cam_x: float, cam_y: f
     tramline_vis = bool(np.sum((tram_rows > 0.05) & (tram_rows < 0.42)) >= 2)
     zone_tag, goal_side = "MIDFIELD", 0
     if right_post:
-        cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 88.0, "RIGHT 22M / TRY ZONE", 1
+        cam_x, zone_tag, goal_side = 0.55 * cam_x + 0.45 * 88.0, "RIGHT 22M / TRY ZONE", 1
     elif left_post:
-        cam_x, zone_tag, goal_side = 0.76 * cam_x + 0.24 * 12.0, "LEFT 22M / TRY ZONE", -1
+        cam_x, zone_tag, goal_side = 0.55 * cam_x + 0.45 * 12.0, "LEFT 22M / TRY ZONE", -1
     elif tramline_vis:
         zone_tag = "LINEOUT_5M_15M_ZONE"
     elif solid_cnt >= 1 and dashed_cnt >= 1 and abs(cam_x - 50.0) < 44.0:

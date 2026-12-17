@@ -4,6 +4,7 @@ from ultralytics import YOLO
 from src.models.spatial_cv.multi_match_dataset_builder import build_balanced_multimatch_dataset
 from src.models.spatial_cv.stadium_calibrator import StadiumEnvironmentCalibrator
 from src.models.spatial_cv.team_kit_and_memory import get_team_kit
+from src.models.spatial_cv.rugby_nlp_triangulator import fetch_online_matchday_rosters, parse_roster_text, transcribe_and_triangulate_match
 
 CATALOG_PATH = "data/processed/match_catalog.parquet"
 
@@ -75,7 +76,7 @@ def _parse_vtt_cues(vtt_glob: str, bdir: str, mid: str) -> int:
         pd.DataFrame(rows).to_parquet(f"data/processed/{mid}_cues.parquet", index=False)
     return len(rows)
 
-def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixture_label: str = "", auto_learn: bool = True, progress_cb=None) -> dict:
+def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixture_label: str = "", auto_learn: bool = True, progress_cb=None, our_roster_txt: str = "", opp_roster_txt: str = "") -> dict:
     def _cb(pct, msg):
         if progress_cb: progress_cb(pct, msg)
     os.makedirs("data/raw", exist_ok=True)
@@ -120,7 +121,14 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixt
             new_map = float(YOLO(bpt).val(data="data/datasets/rugby_env_yolo/data.yaml", verbose=False).box.map50)
             if new_map >= old_map - 0.005: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt"); map_status = f"PROMOTED ({old_map:.3f}->{new_map:.3f})"
             else: map_status = f"KEPT_BASELINE ({new_map:.3f}<{old_map:.3f})"
-    _cb(0.92, "[5/5] Saving Match Bundle & updating Master Catalog...")
+    if not our_roster_txt.strip() or not opp_roster_txt.strip():
+        fetched = fetch_online_matchday_rosters(our_team, opp_team, flab)
+        our_roster_txt = our_roster_txt.strip() or NL.join(fetched["our_lines"])
+        opp_roster_txt = opp_roster_txt.strip() or NL.join(fetched["opp_lines"])
+    our_r, opp_r = parse_roster_text(our_roster_txt, our_team), parse_roster_text(opp_roster_txt, opp_team)
+    open(f"{bdir}/rosters.json", "w", encoding="utf-8").write(json.dumps({"our_23": our_r, "opp_23": opp_r}, indent=2))
+    nlp_res = transcribe_and_triangulate_match(bundle_mp4, bdir, mid, our_team, opp_team, our_r, opp_r, progress_cb=progress_cb)
+    _cb(0.92, f"[5/5] Saving Match Bundle ({nlp_res['ledger_events']} NLP events, {nlp_res['attributed_players']} players)...")
     meta = {"match_id": mid, "our_team": our_team, "opp_team": opp_team, "fixture_label": flab, "video_path": bundle_mp4, "us_lab": cal.us_lab.tolist() if cal.us_lab is not None else None, "opp_lab": cal.opp_lab.tolist() if cal.opp_lab is not None else None, "lab_dist": lab_dist, "vtt_cues": vtt_count, "map50_status": map_status, "duration_min": round((tot_f / max(1.0, fps)) / 60.0, 1)}
     open(f"{bdir}/calibration.json", "w", encoding="utf-8").write(json.dumps(meta, indent=2))
     cat = load_match_catalog()
@@ -130,3 +138,13 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, fixt
     cat.to_parquet(CATALOG_PATH, index=False)
     _cb(1.0, f"Complete! Saved {title}")
     return meta
+
+
+def remaster_existing_bundle_nlp(mid: str, our_roster_txt: str, opp_roster_txt: str, progress_cb=None) -> dict:
+    cat = load_match_catalog()
+    r = cat[cat["match_id"] == mid].iloc[0]
+    bdir = os.path.dirname(str(r["tracks_path"]))
+    our_t, opp_t = str(r["our_team"]), str(r["opp_team"])
+    our_r, opp_r = parse_roster_text(our_roster_txt, our_t), parse_roster_text(opp_roster_txt, opp_t)
+    open(os.path.join(bdir, "rosters.json"), "w", encoding="utf-8").write(json.dumps({"our_23": our_r, "opp_23": opp_r}, indent=2))
+    return transcribe_and_triangulate_match(str(r["video_path"]), bdir, mid, our_t, opp_t, our_r, opp_r, progress_cb=progress_cb)
