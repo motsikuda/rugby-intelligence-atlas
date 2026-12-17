@@ -64,44 +64,43 @@ with st.sidebar:
             st.session_state["is_admin_authed"] = False
             st.rerun()
 is_admin = bool(st.session_state.get("is_admin_authed", False))
+sel_mid = st.selectbox("Active Mastered Match Bundle:", cat_df["title"].tolist(), key="sel_mid")
+m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
+m_us = str(m_row['our_team']) if str(m_row['our_team']) in teams else teams[ih]
+m_opp = str(m_row['opp_team']) if str(m_row['opp_team']) in teams else teams[ia]
 if is_admin:
-    with st.expander("[ADMIN] Ingest New Match (YouTube URL or .mp4) & Continuous Learning", expanded=True):
-        with st.form("admin_ingest_form", clear_on_submit=False):
-            u1, u2, u3, u4, u5 = st.columns((1.5, 0.85, 0.85, 1.0, 0.95))
-            new_url = u1.text_input("YouTube URL or Local .mp4:", "")
-            in_us = u2.selectbox("Home XV:", teams, index=ih)
-            in_opp = u3.selectbox("Away XV:", teams, index=ia)
-            in_ed = u4.text_input("Edition / Fixture Label:", "2026 Test 1")
-            u5.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-            r1, r2 = st.columns(2)
-            our_r_in = r1.text_area("Home Matchday 23 (#1-#23):", "\n".join(default_roster_lines(in_us)), height=110)
-            opp_r_in = r2.text_area("Away Matchday 23 (#1-#23):", "\n".join(default_roster_lines(in_opp)), height=110)
-            sub_ing = u5.form_submit_button("Ingest & Learn", width="stretch")
-        if sub_ing and new_url.strip():
-            with st.status("Running 5-Stage Match Ingestion & Calibration...", expanded=True) as adm_st:
-                p_adm = st.progress(0.0, text="Initializing...")
-                def _adm_cb(pct, msg):
-                    p_adm.progress(pct, text=msg)
-                    st.write(msg)
-                meta_out = ingest_match_source(new_url.strip(), in_us, in_opp, fixture_label=in_ed, auto_learn=True, progress_cb=_adm_cb, our_roster_txt=our_r_in, opp_roster_txt=opp_r_in)
-                adm_st.update(label="Match Mastered & Saved to Catalog!", state="complete")
-            st.session_state["last_ingested"] = meta_out
-            cat_df = load_match_catalog()
-            st.session_state["sel_mid"] = cat_df[cat_df["match_id"] == meta_out["match_id"]].iloc[0]["title"]
-            st.rerun()
+    with st.expander("[ADMIN] Match Ingestion, 23-Man Lineup Grounding & Whisper NLP Mastering", expanded=True):
+        a_us = st.selectbox("Target Home XV:", teams, index=teams.index(m_us), key=f"aus_{m_row['match_id']}")
+        a_opp = st.selectbox("Target Away XV:", teams, index=teams.index(m_opp), key=f"aopp_{m_row['match_id']}")
+        if st.button("Auto-Fetch Matchday 23 Lineups (Online + Registry)", key=f"af_{a_us}_{a_opp}"):
+            _ft = fetch_online_matchday_rosters(a_us, a_opp, str(m_row.get('fixture_label', "")))
+            st.session_state[f"ro_{a_us}"] = "\n".join(_ft['our_lines'])
+            st.session_state[f"ro_{a_opp}"] = "\n".join(_ft['opp_lines'])
+            st.info(f"Loaded lineups via {_ft['source']} — verify or edit below before running Whisper NLP.")
+        r1, r2 = st.columns(2)
+        our_r_in = r1.text_area(f"{a_us} Matchday 23 (#1-#23):", st.session_state.get(f"ro_{a_us}", "\n".join(default_roster_lines(a_us))), height=120, key=f"ta_u_{a_us}")
+        opp_r_in = r2.text_area(f"{a_opp} Matchday 23 (#1-#23):", st.session_state.get(f"ro_{a_opp}", "\n".join(default_roster_lines(a_opp))), height=120, key=f"ta_o_{a_opp}")
         if st.button("Re-Master Roster & Whisper NLP on Active Bundle (No Re-Download)", key="btn_remaster_nlp"):
-            with st.status("Transcribing & Triangulating Active Match Audio...", expanded=True):
+            with st.status(f"Transcribing & Triangulating {a_us} vs {a_opp} Audio...", expanded=True):
                 _p_rm = st.progress(0.1, text="Running roster-biased Whisper ASR...")
                 _nr = remaster_existing_bundle_nlp(str(m_row['match_id']), our_r_in, opp_r_in, progress_cb=lambda pc, ms: _p_rm.progress(pc, text=ms))
             st.success(f"NLP Triangulation Complete: {_nr['ledger_events']} tactical cues, {_nr['attributed_players']} players attributed!")
             st.rerun()
-        if "last_ingested" in st.session_state:
-            li = st.session_state["last_ingested"]
-            st.success(f"Learned & Saved: {li['our_team']} vs {li['opp_team']} ({li['fixture_label']}) | ID={li['match_id']} | LAB Δ={li['lab_dist']} | VTT Cues={li['vtt_cues']} | YOLO={li['map50_status']} | Active={li['duration_min']}m")
-sel_mid = st.selectbox("Active Mastered Match Bundle:", cat_df["title"].tolist(), key="sel_mid")
-m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
-m_us = str(m_row["our_team"]) if str(m_row["our_team"]) in teams else teams[ih]
-m_opp = str(m_row["opp_team"]) if str(m_row["opp_team"]) in teams else teams[ia]
+        with st.form("admin_ingest_form", clear_on_submit=False):
+            u1, u2, u3 = st.columns((2.0, 1.0, 0.9))
+            new_url = u1.text_input("New Match YouTube URL or Local .mp4:", "")
+            in_ed = u2.text_input("Edition / Fixture Label:", "2026 Test 1")
+            u3.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            sub_ing = u3.form_submit_button("Ingest New Match", width="stretch")
+        if sub_ing and new_url.strip():
+            with st.status("Running 5-Stage Match Ingestion & Calibration...", expanded=True) as adm_st:
+                p_adm = st.progress(0.0, text="Initializing...")
+                meta_out = ingest_match_source(new_url.strip(), a_us, a_opp, fixture_label=in_ed, auto_learn=True, progress_cb=lambda pc, ms: (p_adm.progress(pc, text=ms), st.write(ms)), our_roster_txt=our_r_in, opp_roster_txt=opp_r_in)
+                adm_st.update(label="Match Mastered & Saved to Catalog!", state="complete")
+            st.session_state['last_ingested'] = meta_out
+            cat_df = load_match_catalog()
+            st.session_state['sel_mid'] = cat_df[cat_df['match_id'] == meta_out['match_id']].iloc[0]['title']
+            st.rerun()
 with st.expander("Match Context, Kit Calibration & Referee Profile (Auto-Synced to Bundle)", expanded=False):
     c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))
     t_us = c1.selectbox("Our XV:", teams, index=teams.index(m_us), key=f"t_us_{m_row['match_id']}")
