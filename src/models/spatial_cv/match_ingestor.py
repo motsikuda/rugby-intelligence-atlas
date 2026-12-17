@@ -8,7 +8,11 @@ from src.models.spatial_cv.team_kit_and_memory import resolve_team_kits
 CATALOG_PATH = "data/processed/match_catalog.parquet"
 
 def load_match_catalog() -> pd.DataFrame:
-    if os.path.exists(CATALOG_PATH): return pd.read_parquet(CATALOG_PATH)
+    if os.path.exists(CATALOG_PATH):
+        df = pd.read_parquet(CATALOG_PATH)
+        for c, v in [("fixture_label","Full Match"),("lab_dist",0.0),("vtt_cues",0),("map50_status","BASELINE"),("tracks_path","data/processed/tactical_match_telemetry.parquet"),("events_path","data/processed/tactical_match_events.parquet")]:
+            if c not in df.columns: df[c] = v
+        return df
     default_p = "data/raw/zim_v_chile_full.mp4" if os.path.exists("data/raw/zim_v_chile_full.mp4") else "static/sample_clip.mp4"
     df = pd.DataFrame([{"match_id":"ZIM_v_CHI_2025","title":"Zimbabwe vs Chile (Full Match)","our_team":"Zimbabwe","opp_team":"Chile","video_path":default_p,"us_kit":"Green / White","opp_kit":"Red / Crimson"}])
     os.makedirs("data/processed", exist_ok=True); df.to_parquet(CATALOG_PATH, index=False)
@@ -61,7 +65,7 @@ def _parse_vtt_cues(vtt_glob: str, bdir: str, mid: str) -> int:
     txt = open(files[0], encoding="utf-8", errors="ignore").read()
     kws = ["scrum","lineout","maul","50:22","try","penalty","ruck","turnover","kick"]
     rows = []
-    for blk in txt.split(NL+NL):
+    for blk in txt.split("\n\n"):
         m = re.search(r"(\d+:\d+:\d+\.\d+) -->", blk)
         if m and any(k in blk.lower() for k in kws):
             hit = [k for k in kws if k in blk.lower()][0]
