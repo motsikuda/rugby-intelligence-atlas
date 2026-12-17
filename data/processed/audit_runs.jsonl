@@ -177,3 +177,4 @@
 {"ts_utc": "2026-12-17T14:50:53.096784+00:00", "match": "South Africa vs New Zealand", "window": "50:00", "law_version_id": "world_rugby_2026_11", "frames": 2163, "mean_calib_conf": 0.543}
 {"ts_utc": "2026-12-17T15:07:53.410782+00:00", "match": "South Africa vs New Zealand", "window": "50:00", "law_version_id": "world_rugby_2026_11", "frames": 2163, "mean_calib_conf": 0.543}
 {"ts_utc": "2026-12-17T18:00:30.119553+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}
+{"ts_utc": "2026-12-17T18:30:51.622606+00:00", "match": "Zimbabwe vs Chile", "window": "TestWindow", "law_version_id": "world_rugby_2026_11", "frames": 1, "mean_calib_conf": 0.85}

@@ -198,25 +198,34 @@ def render_unified_js(frames_payload, events_payload, us_kit, opp_kit, exp_df, t
           lastBriefT = curT; lastPoss = cur.poss; lastState = cur.state; lastPlayer = cur.nlp_player || "";
           const zTag = cur.bx < 25 ? "Own_22m" : (cur.bx > 72 ? "Red_Zone" : "Midfield");
           const spProb = (cur.atk_plan && cur.atk_plan.strike_try_prob_pct) ? cur.atk_plan.strike_try_prob_pct : 25;
-          const fatState = (cur.fat > 35) ? `High Pack Fatigue (${{cur.fat}}%) -> Tighten forward pods & use 50:22 territory` : `Fresh Pack (${{cur.fat}}%, ${{cur.tkl||0}} tackles / ${{cur.lb||0}} breaks) -> Sustain phase tempo`;
-          if (cur.state === "LINEOUT_CONTEST") {{
-            boxAct.style.borderLeftColor = "#38bdf8";
-            cachedActHtml = `<span style="color:#38bdf8;font-weight:700;">AI STRATEGIC REASONER [LINEOUT CONTEST | ${{zTag.toUpperCase()}}]:</span><br><span style="color:#fbbf24;">● Tactical Synthesis:</span> ${{weAttack ? "Target front/tail pod away from primary jumper -> transition into bound maul or #10-#12 flat strike" : "Mirror front pod & contest tail throw; keep #7/#9 free to sack maul legally (" + cur.law + ")"}}<br><span style="color:#94a3b8;font-size:11px;">● Cumulative Context: ${{fatState}} | Win Prob: <b>${{winPct}}%</b></span>`;
-          }} else if (cur.state === "SCRUM_PLATFORM") {{
-            boxAct.style.borderLeftColor = "#f59e0b";
-            cachedActHtml = `<span style="color:#fbbf24;font-weight:700;">AI STRATEGIC REASONER [SCRUM PLATFORM | ${{zTag.toUpperCase()}}]:</span><br><span style="color:#38bdf8;font-weight:700;">● Tactical Synthesis:</span> ${{weAttack ? "#8 base control -> blindside 9-14 overload or 10-12 midfield switch" : "Square front-row bind & #7/#9 drift press to shut down #10 channel (" + cur.law + ")"}}<br><span style="color:#94a3b8;font-size:11px;">● Cumulative Context: ${{fatState}} | Win Prob: <b>${{winPct}}%</b></span>`;
-          }} else if (weAttack) {{
-            const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {{tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68}};
-            boxAct.style.borderLeftColor = "#10b981";
-            const rawCy = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const cyM = Math.max(8, Math.min(62, cur.by + Math.max(-18, Math.min(18, rawCy - cur.by)))); const lane = cyM < 23 ? "Left Touchline Channel" : (cyM > 47 ? "Right Touchline Channel" : cur.tch);
-            cachedActHtml = `<span style="color:#10b981;font-weight:700;">AI STRATEGIC REASONER [${{zTag.toUpperCase()}}]: ${{learned.tactic}} (${{(learned.success_rate*100).toFixed(0)}}% UCB1 | Try Prob: ${{spProb}}%)</span><br><span style="color:#fbbf24;">● Exploitation Vector:</span> Attack <b>${{lane}}</b> (${{cur.law}}) | <span style="color:#38bdf8;">● Load & Fatigue:</span> ${{fatState}}`;
-          }} else {{
-            const dp = cur.def_plan || {{formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"}};
-            boxAct.style.borderLeftColor = "#ef4444";
-            cachedActHtml = `<span style="color:#fca5a5;font-weight:700;">AI STRATEGIC REASONER [DEFENSE - ${{dp.formation}}]:</span><br><span style="color:#fbbf24;">● Structural Shape:</span> ${{dp.fwd_cue}} — ${{dp.back_cue}} (${{cur.law}})<br><span style="color:#94a3b8;font-size:11px;">● Cumulative Pressure: ${{fatState}} | Control: <b>${{(cur.pc && cur.pc.our_control_pct) ?? 50}}%</b></span>`;
-          }}
-        }}
-        txtAct.innerHTML = cachedActHtml;
+  """ + """
+        const prevF = frames[Math.max(0, frames.index(cur) - 6)] || cur;
+        const dXgv = ((cur.xgv || 0) - (prevF.xgv || 0));
+        const momArc = dXgv > 0.12 ? `accelerating (+${dXgv.toFixed(2)} xGV surge over last phase)` : (dXgv < -0.12 ? `stalling (${dXgv.toFixed(2)} xGV drop under pressure)` : `holding steady (${(cur.xgv||0).toFixed(2)} xGV)`);
+        const ctrlPct = (cur.pc && cur.pc.our_control_pct) ? cur.pc.our_control_pct : 50;
+        const spatialStory = (cur.ovl >= 2) ? `Numerical +${cur.ovl} overload on open side — attack outer channel before drift arrives.` : (ctrlPct >= 56 ? `Commanding ${ctrlPct}% pitch control supports multi-phase tempo.` : `Contested territory (${ctrlPct}% control) demands <1.5s ruck speed or kick exit.`);
+        const voiceStory = cur.nlp_quote ? ` Commentary confirms: "${cur.nlp_quote}".` : ` Spatial and law telemetry locked on ${cur.zone.toLowerCase()} contest.`;
+        if (cur.state === "LINEOUT_CONTEST") {
+          boxAct.style.borderLeftColor = "#38bdf8";
+          const loAct = weAttack ? "Vary throw away from primary pod and launch bound maul or #10-#12 flat strike." : `Mirror front jumper while #7/#9 stay detached to sack maul legally under ${cur.law}.`;
+          cachedActHtml = `<span style="color:#38bdf8;font-weight:700;">STRATEGIC SYNTHESIS [LINEOUT SET-PIECE]:</span> Momentum is ${momArc}. ${loAct}${voiceStory}`;
+        } else if (cur.state === "SCRUM_PLATFORM") {
+          boxAct.style.borderLeftColor = "#f59e0b";
+          const scAct = weAttack ? "Use #8 base control to fix openside flanker, then release 9-14 blindside overload." : `Maintain square front-row bind and send #7/#9 drift press onto #10 (${cur.law}).`;
+          cachedActHtml = `<span style="color:#fbbf24;font-weight:700;">STRATEGIC SYNTHESIS [SCRUM ENGAGEMENT]:</span> ${spatialStory} ${scAct}${voiceStory}`;
+        } else if (weAttack) {
+          const cands = expBank.filter(x => x.state === cur.state && x.zone === zTag); const pool = cands.length ? cands : expBank.filter(x => x.state === cur.state); const learned = (pool.length ? pool : expBank).slice().sort((a,b) => (b.success_rate||0) - (a.success_rate||0))[0] || {tactic:"Flat 10-12 Switch", avg_gain_m:8.5, success_rate:0.68};
+          boxAct.style.borderLeftColor = "#10b981";
+          const rawCy = (cur.pc && cur.pc.open_corridor_y) ? cur.pc.open_corridor_y : 35; const cyM = Math.max(8, Math.min(62, cur.by + Math.max(-18, Math.min(18, rawCy - cur.by)))); const lane = cyM < 23 ? "left 5m-15m touchline" : (cyM > 47 ? "right 5m-15m touchline" : cur.tch);
+          const fatNarrative = (cur.fat > 35) ? `Cumulative fatigue at ${cur.fat}% (${cur.tkl||0} tackles absorbed) — shift to tight 1-out pods and execute 50:22 kick into ${lane}.` : `Pack conditioning sharp (${cur.fat}% fatigue, ${cur.lb||0} breaks) and momentum ${momArc} — deploy <b>${learned.tactic}</b> (${(learned.success_rate*100).toFixed(0)}% UCB1) into <b>${lane}</b> (${cur.law}).`;
+          cachedActHtml = `<span style="color:#10b981;font-weight:700;">STRATEGIC SYNTHESIS [${zTag.toUpperCase()} | TRY PROB ${spProb}%]:</span> ${fatNarrative} ${spatialStory}${voiceStory}`;
+        } else {
+          const dp = cur.def_plan || {formation:"2-Pillar Guard", fwd_cue:"Hold A/B pillars", back_cue:"Fan 13-man umbrella wall"};
+          boxAct.style.borderLeftColor = "#ef4444";
+          cachedActHtml = `<span style="color:#fca5a5;font-weight:700;">DEFENSIVE SYNTHESIS [${dp.formation.toUpperCase()}]:</span> Opposition momentum is ${momArc} inside ${cur.zone.toLowerCase()}. ${dp.fwd_cue}, while backs ${dp.back_cue.toLowerCase()} under ${cur.law}.${voiceStory}`;
+        }
+        }
+""" + f"""        txtAct.innerHTML = cachedActHtml;
         if (!vid.paused && !vid.ended) requestAnimationFrame(syncToVideo);
       }}
       vid.addEventListener("play", () => requestAnimationFrame(syncToVideo));
