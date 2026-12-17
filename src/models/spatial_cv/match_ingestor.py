@@ -54,9 +54,8 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto
     mid = f"{our_team[:3].upper()}_v_{opp_team[:3].upper()}_{uid}"
     out_mp4 = f"data/raw/{mid}.mp4"
     if src_url_or_path.startswith(("http://","https://")):
-        subprocess.run([sys.executable, "-m", "pip", "install", "-U", "-q", "yt-dlp"], check=False)
         ff = imageio_ffmpeg.get_ffmpeg_exe()
-        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=tv_embedded,mweb", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
+        cmd = [sys.executable, "-m", "yt_dlp", "--ffmpeg-location", ff, "--extractor-args", "youtube:player_client=tv_simply,default,-tv", "--js-runtimes", "deno,node", "-f", "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/b/best", "--ignore-errors", "--merge-output-format", "mp4", "--write-auto-subs", "--sub-lang", "en", "--sub-format", "vtt", "-o", out_mp4, src_url_or_path]
         subprocess.run(cmd, check=True)
         _parse_vtt_cues(f"data/raw/{mid}*.vtt", mid)
         out_mp4 = _trim_dead_time(out_mp4)
@@ -70,5 +69,6 @@ def ingest_match_source(src_url_or_path: str, our_team: str, opp_team: str, auto
         build_balanced_multimatch_dataset(target_per_match=120)
         m = YOLO("models/rugby_pitch_keypoints.pt")
         m.train(data="data/datasets/rugby_env_yolo/data.yaml", epochs=5, imgsz=640, project="runs/env_train", name="inc_learn", exist_ok=True)
-        shutil.copy("runs/detect/runs/env_train/inc_learn/weights/best.pt", "models/rugby_pitch_keypoints.pt")
+        bpt = next((w for w in ["runs/env_train/inc_learn/weights/best.pt","runs/detect/runs/env_train/inc_learn/weights/best.pt"] if os.path.exists(w)), None)
+        if bpt: shutil.copy(bpt, "models/rugby_pitch_keypoints.pt")
     return {"match_id": mid, "video_path": out_mp4}

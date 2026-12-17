@@ -24,7 +24,9 @@ def rts_smooth_trajectory(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     f = out.drop_duplicates("time_sec").sort_values("time_sec").copy()
     w = np.square(f["calib_conf"].fillna(0.5).clip(0.15, 1.0).values)
-    bx, by = f["ball_x"].values.copy(), f["ball_y"].values.copy()
+    ic = (f["state"] == "CLOSEUP_CUT").values if "state" in f.columns else np.zeros(len(f), dtype=bool)
+    bx = f["ball_x"].where(~ic).ffill().bfill().fillna(50.0).values.copy()
+    by = f["ball_y"].where(~ic).ffill().bfill().fillna(35.0).values.copy()
     for i in range(1, len(bx)):
         a = float(w[i] / (w[i] + 0.35))
         dx, dy = float(np.clip(bx[i]-bx[i-1], -7.0, 7.0)), float(np.clip(by[i]-by[i-1], -5.5, 5.5)); bx[i], by[i] = bx[i-1] + a*dx, by[i-1] + a*dy
