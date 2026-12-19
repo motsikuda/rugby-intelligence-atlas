@@ -1,0 +1,190 @@
+{
+  "our_23": [
+    {
+      "jersey_num": 1,
+      "player_name": "Ox Nche"
+    },
+    {
+      "jersey_num": 2,
+      "player_name": "Malcolm Marx"
+    },
+    {
+      "jersey_num": 2,
+      "player_name": "Johan Grobbelaar"
+    },
+    {
+      "jersey_num": 3,
+      "player_name": "Thomas du Toit"
+    },
+    {
+      "jersey_num": 4,
+      "player_name": "Danie Rossouw"
+    },
+    {
+      "jersey_num": 5,
+      "player_name": "RG Snyman"
+    },
+    {
+      "jersey_num": 6,
+      "player_name": "Jaco Kriel"
+    },
+    {
+      "jersey_num": 7,
+      "player_name": "Jean-Luc du Preez"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Evan Roos"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Elrigh Louw"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Daniel du Preez"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Cameron Hanekom"
+    },
+    {
+      "jersey_num": 9,
+      "player_name": "Morne van den Berg"
+    },
+    {
+      "jersey_num": 9,
+      "player_name": "Cobus Reinach"
+    },
+    {
+      "jersey_num": 10,
+      "player_name": "Manie Libbok"
+    },
+    {
+      "jersey_num": 11,
+      "player_name": "Aphiwe Dyantyi"
+    },
+    {
+      "jersey_num": 11,
+      "player_name": "Kurt-Lee Arendse"
+    },
+    {
+      "jersey_num": 12,
+      "player_name": "Sacha Feinberg-Mngomezulu"
+    },
+    {
+      "jersey_num": 13,
+      "player_name": "Lukhanyo Am"
+    },
+    {
+      "jersey_num": 14,
+      "player_name": "Canan Moodie"
+    },
+    {
+      "jersey_num": 15,
+      "player_name": "Warrick Gelant"
+    },
+    {
+      "jersey_num": 17,
+      "player_name": "Boan Venter"
+    },
+    {
+      "jersey_num": 17,
+      "player_name": "Ntuthuko Mchunu"
+    }
+  ],
+  "opp_23": [
+    {
+      "jersey_num": 1,
+      "player_name": "Xavier Numia"
+    },
+    {
+      "jersey_num": 2,
+      "player_name": "Codie Taylor"
+    },
+    {
+      "jersey_num": 2,
+      "player_name": "Samisoni Taukei'aho"
+    },
+    {
+      "jersey_num": 3,
+      "player_name": "Angus Ta'avao"
+    },
+    {
+      "jersey_num": 4,
+      "player_name": "Patrick Tuipulotu"
+    },
+    {
+      "jersey_num": 5,
+      "player_name": "Sam Darry"
+    },
+    {
+      "jersey_num": 6,
+      "player_name": "Shannon Frizell"
+    },
+    {
+      "jersey_num": 7,
+      "player_name": "Ardie Savea"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Peter Lakai"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Hoskins Sotutu"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Wallace Sititi"
+    },
+    {
+      "jersey_num": 8,
+      "player_name": "Akira Ioane"
+    },
+    {
+      "jersey_num": 9,
+      "player_name": "Noah Hotham"
+    },
+    {
+      "jersey_num": 9,
+      "player_name": "Cam Roigard"
+    },
+    {
+      "jersey_num": 10,
+      "player_name": "Richie Mo'unga"
+    },
+    {
+      "jersey_num": 11,
+      "player_name": "Leicester Fainga'anuku"
+    },
+    {
+      "jersey_num": 12,
+      "player_name": "Ngani Laumape"
+    },
+    {
+      "jersey_num": 13,
+      "player_name": "Rieko Ioane"
+    },
+    {
+      "jersey_num": 14,
+      "player_name": "Leroy Carter"
+    },
+    {
+      "jersey_num": 14,
+      "player_name": "Emoni Narawa"
+    },
+    {
+      "jersey_num": 15,
+      "player_name": "Will Jordan"
+    },
+    {
+      "jersey_num": 18,
+      "player_name": "Pasilio Tosi"
+    },
+    {
+      "jersey_num": 18,
+      "player_name": "Fletcher Newell"
+    }
+  ]
+}

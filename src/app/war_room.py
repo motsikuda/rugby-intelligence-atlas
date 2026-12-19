@@ -64,6 +64,8 @@ with st.sidebar:
             st.session_state["is_admin_authed"] = False
             st.rerun()
 is_admin = bool(st.session_state.get("is_admin_authed", False))
+_pend = st.session_state.pop('pending_sel_mid', None)
+if _pend and _pend in cat_df["title"].tolist(): st.session_state['sel_mid'] = _pend
 sel_mid = st.selectbox("Active Mastered Match Bundle:", cat_df["title"].tolist(), key="sel_mid")
 m_row = cat_df[cat_df["title"] == sel_mid].iloc[0]
 m_us = str(m_row['our_team']) if str(m_row['our_team']) in teams else teams[ih]
@@ -99,7 +101,7 @@ if is_admin:
                 adm_st.update(label="Match Mastered & Saved to Catalog!", state="complete")
             st.session_state['last_ingested'] = meta_out
             cat_df = load_match_catalog()
-            st.session_state['sel_mid'] = cat_df[cat_df['match_id'] == meta_out['match_id']].iloc[0]['title']
+            st.session_state['pending_sel_mid'] = cat_df[cat_df['match_id'] == meta_out['match_id']].iloc[0]['title']
             st.rerun()
 with st.expander("Match Context, Kit Calibration & Referee Profile (Auto-Synced to Bundle)", expanded=False):
     c1, c2, c3, c4, c5, c6 = st.columns((1.0, 1.0, 0.9, 0.9, 0.95, 1.25))

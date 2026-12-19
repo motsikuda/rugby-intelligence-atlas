@@ -1,0 +1,21 @@
+{
+  "match_id": "SOU_v_NEW_354d59",
+  "our_team": "South Africa",
+  "opp_team": "New Zealand",
+  "fixture_label": "2026 Test 1",
+  "video_path": "data/matches/SOU_v_NEW_354d59/video.mp4",
+  "us_lab": [
+    99.0,
+    120.0,
+    141.0
+  ],
+  "opp_lab": [
+    41.5,
+    129.0,
+    123.5
+  ],
+  "lab_dist": 60.8,
+  "vtt_cues": 0,
+  "map50_status": "PROMOTED (0.546->0.581)",
+  "duration_min": 102.2
+}
